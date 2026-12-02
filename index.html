@@ -1,6 +1,16 @@
 <!-- ============================================================
-     Control_helicopteros.html  —  v45
-     Generado: 2026-11-10 COT
+     Control_helicopteros.html  —  v46
+     Generado: 2026-11-30 COT
+     Cambios v46: BUGFIX horas imposibles. Se elimina la regla de "cruce de medianoche"
+                  que sumaba 24 h cuando la llegada era menor que la salida (caso BK117
+                  20/11, OS 1567: 14:54 a 13:00 quedó en 22,1 h). Ahora no se puede
+                  guardar un vuelo con llegada igual o anterior a la salida.
+                  · Pierna de más de 1,5 h pide confirmación.
+                  · Aviso si la OS ya está registrada en otro día para la misma aeronave.
+                  · Límite preventivo de 45 min antes de la puesta del sol en Mutatá
+                    (calculada por fecha). No bloquea: pide el motivo (evacuación médica,
+                    accidente de trabajo, inicio tarde por clima, personal o carga
+                    requerida, otro) y lo agrega a Observaciones.
      Cambios v45: Camp La Rica renombrado a Camp La Rica 1; Camp La Rica 2 agregado en todos los bloques de destinos.
      Cambios v44: SKMD (Olaya Herrera) y SKLC (Los Cedros - Apartadó) agregados a lista de destinos en todos los bloques de vuelo.
      Cambios v43: Panel de envíos pendientes a GS — reemplaza confirm() por vista propia con reenvío/descarte por registro.
@@ -567,7 +577,7 @@ label{font-size:var(--fs-sm);font-weight:600;color:var(--text);margin-bottom:4px
         background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.15);
         color:#1d4ed8;
         display:inline-block;
-      ">v45</div>
+      ">v46</div>
       <span id="gs-pending-badge" onclick="_revisarPendientes()" style="display:none;font-family:var(--mono);font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.15);color:#c53030;cursor:pointer;" title="Registros pendientes — toca para revisar"></span>
     </div>
     <div style="font-family:var(--mono);font-size:13px;color:rgba(255,255,255,0.9)" id="now-time"></div>
@@ -620,6 +630,7 @@ label{font-size:var(--fs-sm);font-weight:600;color:var(--text);margin-bottom:4px
 <div class="view active" id="view-dashboard">
 <div style="text-align:right;padding:2px 14px 0;display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap"><span id="soa-badge" onclick="cambiarNombreSOA()" style="font-size:11px;color:var(--muted);font-family:var(--mono);cursor:pointer" title="Clic para cambiar tu nombre">👤 Sin identificar</span><span id="gs-sync-badge" style="font-size:10px;color:var(--muted);font-family:var(--mono);cursor:pointer" onclick="syncConGS()" title="Toca para sincronizar">⬤ GS --:--</span></div>
 
+  <div id="ftl-alertas"></div>
   <!-- ① HORAS TOTALES MES — Hero card -->
   <div style="background:linear-gradient(135deg,#e53e3e,#c53030);border-radius:14px;padding:16px 18px;margin-bottom:12px">
     <div style="display:flex;justify-content:space-between;align-items:flex-start">
@@ -1490,6 +1501,42 @@ const HISTORICO_EMBEBIDO = {};
   // Sin histórico embebido — mayo 2026 inicia limpio
 })();
 var GS_DATA = null;
+// ══ v46: REPARTO DE HORAS POR PROYECTO (centros de costo) ═════════
+// Los datos de GS traen el destino de cada pierna (base_v), no el proyecto.
+// Regla: pierna hacia un campamento = proyecto de ese campamento.
+//        Regreso a Mutatá = proyecto del campamento de donde sale.
+//        Pierna entre La Rica y Pantanos = mitad a cada proyecto (corte en RIPA).
+//        Mutatá no es proyecto: piernas sin campamento quedan en "Sin proyecto".
+var PROYECTO_POR_DESTINO = [[/rica/i,'La Rica'],[/pantano/i,'Pantanos'],[/comit/i,'Comita'],[/equis/i,'La Equis']];
+function proyectoDeDestino(d) {
+  d = String(d || '');
+  for (var i = 0; i < PROYECTO_POR_DESTINO.length; i++) if (PROYECTO_POR_DESTINO[i][0].test(d)) return PROYECTO_POR_DESTINO[i][1];
+  return '';
+}
+function _hhmm(t) { t = String(t || '00:00'); return (+t.slice(0,2))*60 + (+t.slice(3,5) || 0); }
+// Anota en cada vuelo v._proyParts = [{p, f, main}] (f = fracción de las horas).
+function anotarProyectos(lista) {
+  var grupos = {};
+  (lista || []).forEach(function(v){ var k = (v.fecha||'') + '|' + (v.heli||''); (grupos[k] = grupos[k] || []).push(v); });
+  Object.keys(grupos).forEach(function(k) {
+    var prevProy = '';
+    grupos[k].slice().sort(function(a,b){ return _hhmm(a.ini) - _hhmm(b.ini); }).forEach(function(v) {
+      var dest = proyectoDeDestino(v.base_v);
+      if (dest && prevProy && dest !== prevProy) {
+        v._proyParts = [{p: dest, f: 0.5, main: true}, {p: prevProy, f: 0.5, main: false}];
+      } else if (dest) {
+        v._proyParts = [{p: dest, f: 1, main: true}];
+      } else if (prevProy) {
+        v._proyParts = [{p: prevProy, f: 1, main: true}];
+      } else {
+        v._proyParts = [{p: 'Sin proyecto', f: 1, main: true}];
+      }
+      prevProy = dest || (v.base_v === 'Mutatá' ? '' : prevProy);
+      if (!dest && v.base_v !== 'Mutatá') prevProy = '';
+    });
+  });
+  return lista;
+}
 // Copilotos conocidos — lista global para clasificar correctamente en selectores
 // Agregar aquí cualquier copiloto nuevo que llegue a la operación
 var COPILOTOS_CONOCIDOS  = ['Cristancho','Fierro','Fonseca','Rivera'];
@@ -1799,6 +1846,7 @@ function renderDashboard(){
 
       // Agrupar por fecha+heli para estadosDia (una entrada por aeronave por día)
       var _estadosPorDiaHeli = {};
+      anotarProyectos(_gsMes);
       _gsMes.forEach(function(v) {
         var key = (v.fecha||'') + '|' + (v.heli||'');
         if (!_estadosPorDiaHeli[key]) {
@@ -1825,13 +1873,17 @@ function renderDashboard(){
         mes.porHeli[hk].kg   += (v.ll||0)+(v.carga||0);
         mes.porHeli[hk].gls  += v.gls||0;
 
-        // Por proyecto (base_v = destino operacional)
-        var pk = v.base_v || v.base || 'Sin proyecto';
-        if (!mes.porProy[pk]) mes.porProy[pk] = {hrs:0, segs:0, pax:0, kg:0};
-        mes.porProy[pk].hrs  += v.hrs||0;
-        mes.porProy[pk].segs += 1;
-        mes.porProy[pk].pax  += v.pax||0;
-        mes.porProy[pk].kg   += (v.ll||0)+(v.carga||0);
+        // v46: por proyecto con reparto en RIPA (Mutatá es base, no proyecto)
+        (v._proyParts || [{p:'Sin proyecto', f:1, main:true}]).forEach(function(pp) {
+          var pk = pp.p;
+          if (!mes.porProy[pk]) mes.porProy[pk] = {hrs:0, segs:0, pax:0, kg:0};
+          mes.porProy[pk].hrs  += (v.hrs||0) * pp.f;
+          if (pp.main) {
+            mes.porProy[pk].segs += 1;
+            mes.porProy[pk].pax  += v.pax||0;
+            mes.porProy[pk].kg   += (v.ll||0)+(v.carga||0);
+          }
+        });
 
         // Por día (para gráfica de días)
         if (v.fecha) {
@@ -2123,37 +2175,26 @@ function renderDashboard(){
     const hoy    = dkey(cur);
     const mesStr = hoy.slice(0,7);
     const hoyDate = new Date(hoy + 'T12:00:00');
-    const q1 = new Date(hoyDate); q1.setDate(q1.getDate() - 14);
-    const q1Str = dkey(q1);
-    const y1 = new Date(hoyDate); y1.setDate(y1.getDate() - 364);
-    const y1Str = dkey(y1);
+    // v46: periodos calendario (RAC 4.17.1.1): quincena 1–15 y 16–fin de mes, mes calendario, año calendario
+    const q1Str = mesStr + (hoyDate.getDate() <= 15 ? '-01' : '-16');
+    const y1Str = hoy.slice(0,4) + '-01-01';
 
-    function acumPiloto(nombre, heli, hrsDay, fecha) {
-      if (!nombre) return;
-      if (!ftlPiloto[nombre]) ftlPiloto[nombre] = { dia:0, quincena:0, mes:0, anio:0, heli };
-      if (fecha === hoy)             ftlPiloto[nombre].dia      += hrsDay;
-      if (fecha >= q1Str)           ftlPiloto[nombre].quincena  += hrsDay;
-      if (fecha.startsWith(mesStr)) ftlPiloto[nombre].mes       += hrsDay;
-      if (fecha >= y1Str)           ftlPiloto[nombre].anio      += hrsDay;
-    }
-
-    Object.entries(STORE).forEach(([fecha, dayObj]) => {
-      if (!dayObj.registros?.length) return;
-      dayObj.registros.forEach(r => {
-        const hrsDay = (r.vuelos||[]).reduce((a,v) => a + (v._gsHrs ? (v.hrs||0) : (v.hrs||0)/60), 0);
-        const heli   = r.heli || '';
-        if (r.piloto)   acumPiloto(r.piloto,   heli, hrsDay, fecha);
-        if (r.copiloto) acumPiloto(r.copiloto, heli, hrsDay, fecha);
+    // v46: horas por persona y por día desde: histórico 12 meses (caché) + mes actual GS + STORE local
+    // solo en fechas que aún no están en GS (evita contar dos veces lo que ya se sincronizó).
+    const _porDia = ftlHorasPorDia();
+    Object.keys(_porDia).forEach(function(fecha) {
+      Object.keys(_porDia[fecha]).forEach(function(nombre) {
+        const d = _porDia[fecha][nombre];
+        if (!ftlPiloto[nombre]) ftlPiloto[nombre] = { dia:0, quincena:0, mes:0, anio:0, heli:d.heli, ultFecha:'' };
+        if (fecha >= ftlPiloto[nombre].ultFecha) { ftlPiloto[nombre].heli = d.heli; ftlPiloto[nombre].ultFecha = fecha; }
+        if (fecha === hoy)             ftlPiloto[nombre].dia      += d.hrs;
+        if (fecha >= q1Str && fecha <= hoy) ftlPiloto[nombre].quincena += d.hrs;
+        if (fecha.startsWith(mesStr) && fecha <= hoy) ftlPiloto[nombre].mes += d.hrs;
+        if (fecha >= y1Str && fecha <= hoy) ftlPiloto[nombre].anio     += d.hrs;
       });
     });
-
-    // ── Merge FTL desde GS_DATA ───────────────────────────────
-    if (GS_DATA && Array.isArray(GS_DATA.vuelos)) {
-      GS_DATA.vuelos.forEach(function(v) {
-        if (!v.fecha || !v.piloto) return;
-        acumPiloto(v.piloto, v.heli || '', v.hrs || 0, v.fecha);
-      });
-    }
+    FTL_ESTADO = ftlPiloto;
+    renderAlertasFTL(ftlPiloto);
 
     if (!Object.keys(ftlPiloto).length) {
       ftlEl.innerHTML = '<div style="color:var(--muted);font-size:13px">Sin datos de pilotos registrados</div>';
@@ -2623,6 +2664,7 @@ function renderTotals(){
       Object.keys(byDay).forEach(k => delete byDay[k]);
       Object.keys(tipoV).forEach(k => tipoV[k] = 0);
 
+      anotarProyectos(_gsTot);
       _gsTot.forEach(function(v) {
         var hk = v.heli||'Sin equipo';
         var pk = v.base_v||v.base||'Sin proyecto';
@@ -2636,10 +2678,13 @@ function renderTotals(){
         byHeli[hk].hrs+=h; byHeli[hk].segs++; byHeli[hk].pax+=p;
         byHeli[hk].kg+=kg; byHeli[hk].fuel+=gl; byHeli[hk].dias.add(fk);
 
-        // byProy
-        if(!byProy[pk]) byProy[pk]={hrs:0,segs:0,pax:0,kg:0,fuel:0};
-        byProy[pk].hrs+=h; byProy[pk].segs++; byProy[pk].pax+=p;
-        byProy[pk].kg+=kg; byProy[pk].fuel+=gl;
+        // byProy — v46: reparto en RIPA (Mutatá es base, no proyecto)
+        (v._proyParts || [{p:pk, f:1, main:true}]).forEach(function(pp){
+          var pq = pp.p;
+          if(!byProy[pq]) byProy[pq]={hrs:0,segs:0,pax:0,kg:0,fuel:0};
+          byProy[pq].hrs += h*pp.f;
+          if (pp.main) { byProy[pq].segs++; byProy[pq].pax+=p; byProy[pq].kg+=kg; byProy[pq].fuel+=gl; }
+        });
 
         // byDay
         if(fk) {
@@ -2868,6 +2913,140 @@ function actualizarCamposVuelo(sel) {
 }
 
 // ── FTL Engine (RAC 4 — 4.21.1.5.3) ──
+// ══ v46: TIEMPOS DE VUELO DE TRIPULACIÓN (FTL) ═════════════════════
+// Antes: el año solo sumaba el mes cargado (GS_DATA trae un mes), los copilotos no se
+// contaban desde GS y en el equipo del SOA se podían sumar dos veces los registros
+// locales que ya estaban en GS. Ahora se arma un mapa fecha → persona → horas.
+var FTL_ESTADO = {};
+var FTL_AVISO_PCT  = 80;   // aviso: se acerca al límite
+var FTL_CRITICO_PCT = 90;  // crítico: programar relevo
+var FTL_HIST_KEY = 'ftl_hist_v46';
+function _ftlNombreValido(n) { n = String(n || '').trim(); return n && n !== 'N/A' && n !== '-' && n !== '—'; }
+// Convierte una lista de vuelos de GS a {fecha: {persona: {hrs, heli}}}; rellena el copiloto
+// dentro de la misma OS (en GS solo viene en la primera fila de cada orden).
+function ftlResumirVuelos(vuelos, destino) {
+  destino = destino || {};
+  var copPorOS = {};
+  (vuelos || []).forEach(function(v) {
+    var k = v.fecha + '|' + v.heli + '|' + v.os;
+    if (_ftlNombreValido(v.copiloto)) copPorOS[k] = v.copiloto.trim();
+  });
+  (vuelos || []).forEach(function(v) {
+    if (!v.fecha) return;
+    var h = +v.hrs || 0; if (!h) return;
+    var cop = _ftlNombreValido(v.copiloto) ? v.copiloto.trim() : copPorOS[v.fecha + '|' + v.heli + '|' + v.os];
+    [v.piloto, cop].forEach(function(n) {
+      if (!_ftlNombreValido(n)) return;
+      n = n.trim();
+      var d = destino[v.fecha] = destino[v.fecha] || {};
+      d[n] = d[n] || { hrs: 0, heli: v.heli || '' };
+      d[n].hrs += h; d[n].heli = v.heli || d[n].heli;
+    });
+  });
+  return destino;
+}
+function ftlLeerHist() { try { return JSON.parse(localStorage.getItem(FTL_HIST_KEY) || '{}'); } catch(e) { return {}; } }
+function ftlGuardarHist(h) { try { localStorage.setItem(FTL_HIST_KEY, JSON.stringify(h)); } catch(e) {} }
+function ftlHorasPorDia() {
+  var mapa = {};
+  var hist = ftlLeerHist();
+  Object.keys(hist).forEach(function(mes) {
+    var dias = (hist[mes] && hist[mes].dias) || {};
+    Object.keys(dias).forEach(function(f) { mapa[f] = JSON.parse(JSON.stringify(dias[f])); });
+  });
+  if (GS_DATA && Array.isArray(GS_DATA.vuelos) && GS_DATA.vuelos.length) {
+    var actual = ftlResumirVuelos(GS_DATA.vuelos, {});
+    var mesGS = (GS_DATA.mes || (GS_DATA.vuelos[0].fecha || '').slice(0,7));
+    Object.keys(mapa).forEach(function(f) { if (f.startsWith(mesGS)) delete mapa[f]; });
+    Object.keys(actual).forEach(function(f) { mapa[f] = actual[f]; });
+  }
+  // Registros locales solo para fechas que GS todavía no tiene
+  Object.entries(STORE || {}).forEach(function(e) {
+    var fecha = e[0], dayObj = e[1];
+    if (mapa[fecha] || !dayObj || !dayObj.registros || !dayObj.registros.length) return;
+    dayObj.registros.forEach(function(r) {
+      var hrs = (r.vuelos || []).reduce(function(a, v) { return a + (v._gsHrs ? (v.hrs || 0) : (v.hrs || 0) / 60); }, 0);
+      [r.piloto, r.copiloto].forEach(function(n) {
+        if (!_ftlNombreValido(n)) return;
+        var d = mapa[fecha] = mapa[fecha] || {};
+        d[n] = d[n] || { hrs: 0, heli: r.heli || '' };
+        d[n].hrs += hrs;
+      });
+    });
+  });
+  return mapa;
+}
+// Descarga los 12 meses anteriores y guarda solo el resumen por día y persona.
+// Meses cerrados se refrescan si el caché tiene más de 3 días (por correcciones en GS).
+function cargarHistoricoFTL(callback) {
+  if (!GS_URL || GS_URL.includes('PEGAR_URL')) return;
+  var hist = ftlLeerHist(), ahora = Date.now(), pendientes = [];
+  var base = new Date(dkey(new Date()) + 'T12:00:00');
+  for (var i = 1; i <= 12; i++) {
+    var d = new Date(base.getFullYear(), base.getMonth() - i, 15);
+    var mes = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    if (!hist[mes] || (ahora - (hist[mes].t || 0)) > 3 * 86400000) pendientes.push(mes);
+  }
+  // Borrar meses fuera de la ventana de 12 meses
+  var limite = new Date(base.getFullYear(), base.getMonth() - 12, 1);
+  var limStr = limite.getFullYear() + '-' + String(limite.getMonth() + 1).padStart(2, '0');
+  Object.keys(hist).forEach(function(m) { if (m < limStr) delete hist[m]; });
+  if (!pendientes.length) { ftlGuardarHist(hist); if (callback) callback(); return; }
+  var faltan = pendientes.length;
+  pendientes.forEach(function(mes) {
+    fetch(GS_URL + '?action=mes&mes=' + mes, { mode: 'cors', redirect: 'follow' })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data && Array.isArray(data.vuelos)) hist[mes] = { t: Date.now(), dias: ftlResumirVuelos(data.vuelos, {}) };
+      })
+      .catch(function() {})
+      .then(function() { if (--faltan === 0) { ftlGuardarHist(hist); if (callback) callback(); } });
+  });
+}
+function _ftlLimites(heli) { return FTL_LIMITS[heli] || { dia:5, quincena:45, mes:75, anio:800 }; }
+// Lista de alertas: [{nombre, periodo, val, max, pct, nivel}]
+function ftlAlertas(estado) {
+  var out = [];
+  Object.keys(estado || {}).forEach(function(n) {
+    var ac = estado[n], lim = _ftlLimites(ac.heli);
+    [['quincena','Quincena'],['mes','Mes'],['anio','Año'],['dia','Día']].forEach(function(p) {
+      var max = lim[p[0]]; if (!max) return;
+      var pct = ac[p[0]] / max * 100;
+      if (pct >= FTL_AVISO_PCT) out.push({ nombre:n, periodo:p[1], val:ac[p[0]], max:max, pct:pct, heli:ac.heli,
+        nivel: pct > 100 ? 'excedido' : pct >= 100 ? 'limite' : pct >= FTL_CRITICO_PCT ? 'critico' : 'aviso' });
+    });
+  });
+  return out.sort(function(a,b){ return b.pct - a.pct; });
+}
+function renderAlertasFTL(estado) {
+  var el = document.getElementById('ftl-alertas'); if (!el) return;
+  var al = ftlAlertas(estado);
+  if (!al.length) { el.innerHTML = ''; return; }
+  var color = { excedido:'#c53030', limite:'#c53030', critico:'#dd6b20', aviso:'#b7791f' };
+  var texto = { excedido:'SUPERÓ el límite', limite:'llegó al límite, no puede volar más', critico:'muy cerca del límite', aviso:'se acerca al límite' };
+  el.innerHTML = '<div style="background:#fffaf0;border:2px solid #dd6b20;border-radius:12px;padding:12px 14px;margin:6px 0 12px">'
+    + '<div style="font-weight:700;font-size:15px;margin-bottom:6px">⚠️ Tiempos de vuelo de tripulación</div>'
+    + al.map(function(a) {
+        var resta = Math.max(0, a.max - a.val);
+        return '<div style="font-size:14px;line-height:1.5;color:' + color[a.nivel] + '"><b>' + a.nombre + '</b> (' + (a.heli || '') + ') · '
+          + a.periodo + ': ' + a.val.toFixed(1) + ' de ' + a.max + ' h · ' + texto[a.nivel]
+          + (a.nivel === 'excedido' || a.nivel === 'limite' ? '' : ' · le quedan ' + resta.toFixed(1) + ' h') + '</div>';
+      }).join('')
+    + '<div style="font-size:12px;color:#4a5568;margin-top:6px">Revisar antes de programar a estas personas. Los datos del día se completan cuando los SOA cargan los informes de la noche.</div></div>';
+}
+// Aviso al escoger piloto o copiloto en el formulario
+function avisoFTLPersona(nombre) {
+  if (!_ftlNombreValido(nombre) || !FTL_ESTADO[nombre]) return;
+  var al = ftlAlertas({ x: FTL_ESTADO[nombre] }).map(function(a){ a.nombre = nombre; return a; });
+  if (!al.length) return;
+  var a = al[0];
+  mostrarToast('⚠️ ' + nombre + ': ' + a.periodo + ' ' + a.val.toFixed(1) + ' de ' + a.max + ' h' + (a.nivel === 'excedido' ? ' · SUPERÓ el límite' : a.nivel === 'limite' ? ' · llegó al límite' : ' · le quedan ' + Math.max(0, a.max - a.val).toFixed(1) + ' h'), a.nivel === 'aviso' ? 'warn' : 'err');
+}
+document.addEventListener('change', function(e) {
+  var id = e.target && e.target.id || '';
+  if (/^(f-piloto|f-copiloto|b\d+-piloto|b\d+-copiloto)$/.test(id)) avisoFTLPersona(e.target.value);
+});
+// ══ fin FTL v46 ═══════════════════════════════════════════════════
 const FTL_LIMITS = {
   'BELL 412':   { dia: 7,  quincena: 45, mes: 75, anio: 800, crew: true  },
   'KOALA':      { dia: 5,  quincena: 45, mes: 75, anio: 800, crew: false },
@@ -2897,11 +3076,9 @@ function calcVuelos() {
     // Vuelos de helicóptero max ~8h. Si diffM es negativo:
     // - Si abs <= 240 min (4h) → posible cruce de medianoche → sumar 24h
     // - Si abs > 240 min → error de entrada → 0h (mostrar advertencia)
-    if (diffM < 0 && Math.abs(diffM) <= 240) {
-      diffM += 24*60; // cruce de medianoche legítimo
-    } else if (diffM < 0) {
-      diffM = 0; // error de entrada — ini y fin inconsistentes
-    }
+    // v46: solo se vuela de día; no existe cruce de medianoche.
+    // Una llegada anterior a la salida es error de digitación (bloqueado al guardar).
+    if (diffM < 0) diffM = 0;
     const hrs = diffM; // minutos enteros para el STORE
     totalHrs += diffM / 60; // FTL necesita horas
 
@@ -3363,6 +3540,106 @@ function toggleReabCampo(cb) {
   if (panel) panel.style.display = cb.checked ? 'block' : 'none';
 }
 
+
+// ══ v46: VALIDACIONES ANTES DE GUARDAR ═══════════════════════════
+// Puesta del sol en Mutatá (7.244 N, 76.436 W), hora Colombia, en minutos desde 00:00.
+function puestaSolMutataMin(fechaStr) {
+  var lat = 7.244, lon = -76.436;
+  var d = new Date(fechaStr + 'T12:00:00');
+  var N = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
+  var g = 2 * Math.PI / 365 * (N - 1);
+  var eqt = 229.18 * (0.000075 + 0.001868*Math.cos(g) - 0.032077*Math.sin(g) - 0.014615*Math.cos(2*g) - 0.040849*Math.sin(2*g));
+  var decl = 0.006918 - 0.399912*Math.cos(g) + 0.070257*Math.sin(g) - 0.006758*Math.cos(2*g) + 0.000907*Math.sin(2*g) - 0.002697*Math.cos(3*g) + 0.00148*Math.sin(3*g);
+  var latR = lat * Math.PI / 180;
+  var ha = Math.acos(Math.cos(90.833*Math.PI/180) / (Math.cos(latR)*Math.cos(decl)) - Math.tan(latR)*Math.tan(decl)) * 180 / Math.PI;
+  return Math.round(720 - 4*(lon - ha) - eqt - 300);
+}
+function _minAHora(m) { return String(Math.floor(m/60)).padStart(2,'0') + ':' + String(m%60).padStart(2,'0'); }
+var PIERNA_MAX_NORMAL_MIN = 90;   // una pierna de más de 1,5 h se confirma
+var LIMITE_OCASO_MIN = 45;        // medida preventiva, no prohibición
+var _motivoOcaso = '';            // motivo elegido por el SOA para operar tarde
+var _confirmadoOcaso = false;
+
+// Devuelve true si se puede guardar; false si hay que corregir o esperar una respuesta.
+// reintentar: función que vuelve a llamar al guardado cuando el SOA elige el motivo.
+function validarAntesDeGuardar(items, heli, osList, fechaStr, reintentar) {
+  var errores = [], largos = [], ultimoFin = 0, n = 0;
+  items.forEach(function(item) {
+    var ini = getTimeClass(item, 'v-ini'), fin = getTimeClass(item, 'v-fin');
+    if (!ini || !fin) return;
+    n++;
+    var a = ini.split(':').map(Number), b = fin.split(':').map(Number);
+    var mi = a[0]*60 + a[1], mf = b[0]*60 + b[1];
+    if (mf <= mi) {
+      errores.push('Vuelo ' + n + ': llegada ' + fin + ' igual o anterior a la salida ' + ini);
+      item.style.outline = '3px solid var(--red)'; item.style.borderRadius = '8px';
+      setTimeout(function(){ item.style.outline = ''; }, 6000);
+    } else if (mf - mi > PIERNA_MAX_NORMAL_MIN) {
+      largos.push('Vuelo ' + n + ' (' + ini + ' a ' + fin + ')');
+    }
+    if (mf > ultimoFin) ultimoFin = mf;
+  });
+  if (errores.length) {
+    mostrarToast('⚠️ Revisa las horas: ' + errores[0], 'err');
+    var m = document.getElementById('form-msg');
+    if (m) { m.style.color = 'var(--red)'; m.textContent = '⚠️ ' + errores.join(' · ') + '. Solo se vuela de día: corrige la hora.'; }
+    return false;
+  }
+  if (largos.length && !_confirmadoOcaso && !confirm('Estas piernas duran más de 1,5 horas:\n' + largos.join('\n') + '\n\nLo normal en la operación es menos de 1 hora. ¿Las horas están bien?')) return false;
+
+  // OS ya registrada en otro día para la misma aeronave
+  var repetidas = [];
+  osList.filter(Boolean).forEach(function(os) {
+    var dias = {};
+    ((GS_DATA && GS_DATA.vuelos) || []).forEach(function(v) {
+      if (String(v.os).trim() === os && v.heli === heli && v.fecha !== fechaStr) dias[v.fecha] = 1;
+    });
+    Object.keys(STORE || {}).forEach(function(k) {
+      if (k === fechaStr) return;
+      ((STORE[k] && STORE[k].registros) || []).forEach(function(r) {
+        if (String(r.os).trim() === os && r.heli === heli) dias[k] = 1;
+      });
+    });
+    var lista = Object.keys(dias);
+    if (lista.length) repetidas.push('OS ' + os + ' ya está registrada el ' + lista.join(', '));
+  });
+  if (repetidas.length && !_confirmadoOcaso && !confirm('⚠️ ' + repetidas.join('\n') + ' para el ' + heli + '.\n\nSi es la misma orden, no la guardes otra vez. ¿Guardar de todas formas?')) return false;
+
+  // Límite preventivo: 45 min antes de la puesta del sol
+  var ocaso = puestaSolMutataMin(fechaStr), limite = ocaso - LIMITE_OCASO_MIN;
+  if (ultimoFin > limite && !_confirmadoOcaso) {
+    pedirMotivoOcaso(_minAHora(ultimoFin), _minAHora(limite), _minAHora(ocaso), reintentar);
+    return false;
+  }
+  return true;
+}
+
+function pedirMotivoOcaso(fin, limite, ocaso, reintentar) {
+  var viejo = document.getElementById('modal-ocaso'); if (viejo) viejo.remove();
+  var motivos = ['Evacuación médica', 'Accidente de trabajo', 'Inicio tarde por clima', 'Personal o carga requerida', 'Otro'];
+  var div = document.createElement('div');
+  div.id = 'modal-ocaso';
+  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px';
+  div.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:420px;width:100%;padding:20px;font-family:DM Sans,sans-serif">'
+    + '<div style="font-size:17px;font-weight:600;margin-bottom:8px">🌅 Vuelo después del límite preventivo</div>'
+    + '<div style="font-size:14px;line-height:1.5;margin-bottom:14px">El último vuelo termina a las <b>' + fin + '</b>. El límite preventivo hoy es <b>' + limite + '</b> (puesta del sol ' + ocaso + '). ¿Por qué se extendió la operación?</div>'
+    + motivos.map(function(t){ return '<button type="button" data-m="' + t + '" style="display:block;width:100%;margin:6px 0;padding:12px;border-radius:10px;border:1px solid #cbd5e0;background:#f4f5f7;font-size:15px;text-align:left;cursor:pointer">' + t + '</button>'; }).join('')
+    + '<button type="button" data-cancel="1" style="display:block;width:100%;margin-top:10px;padding:10px;border:none;background:none;color:#4a5568;font-size:14px;cursor:pointer">Cancelar y revisar horas</button></div>';
+  document.body.appendChild(div);
+  div.addEventListener('click', function(e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.cancel) { div.remove(); return; }
+    var mot = b.dataset.m;
+    if (mot === 'Otro') {
+      var t = prompt('Escribe el motivo:'); if (!t || !t.trim()) return; mot = 'Otro: ' + t.trim();
+    }
+    div.remove();
+    _motivoOcaso = mot; _confirmadoOcaso = true;
+    try { reintentar(); } finally { _confirmadoOcaso = false; _motivoOcaso = ''; }
+  });
+}
+// ══ fin validaciones v46 ════════════════════════════════════════
+
 var _guardando = false;
 function guardarRegistro() {
   if (_guardando) { mostrarToast('⚠ Ya se está guardando, espera un momento…', 'err'); return; }
@@ -3401,6 +3678,15 @@ function guardarRegistro() {
     return;
   }
 
+  // v46: validaciones de horas, OS repetida y límite preventivo de ocaso
+  {
+    const _osList = [...tareaEls].map(el => (document.getElementById('t'+el.id.replace('tarea-','')+'-os')?.value || '').trim());
+    if (!validarAntesDeGuardar(document.querySelectorAll('#tareas-list .vuelo-item'), heli, _osList, dkey(cur),
+          function(){ _guardando = false; guardarRegistro(); })) {
+      _guardando = false; clearTimeout(_gtimer); return;
+    }
+  }
+
   // Función helper para leer vuelos de un contenedor
   function leerVuelos(contenedor, base) {
     const items = contenedor.querySelectorAll('.vuelo-item');
@@ -3412,8 +3698,7 @@ function guardarRegistro() {
       const [ih,im] = ini.split(':').map(Number);
       const [fh,fm] = fin.split(':').map(Number);
       let diffM = (fh*60+fm) - (ih*60+im);
-      if (diffM < 0 && Math.abs(diffM) <= 240) diffM += 24*60;
-      else if (diffM < 0) diffM = 0;
+      if (diffM < 0) diffM = 0; // v46: sin cruce de medianoche
       vuelos.push({
         ini, fin, hrs: Math.round(diffM/60*100)/100,
         origen: item.querySelector('.v-origen')?.value || '',
@@ -3477,7 +3762,7 @@ function guardarRegistro() {
       .filter(v => v.reab_campo && v.reab_campo.gls > 0)
       .map(v => `Reab. campo: ${v.reab_campo.gls} GLS desde ${v.reab_campo.base}`)
       .join(' | ');
-    const obsAuto = [obsBase, trasladosStr, reabStr].filter(Boolean).join(' | ');
+    const obsAuto = [obsBase, trasladosStr, reabStr, _motivoOcaso ? ('Operación después del límite preventivo de ocaso: ' + _motivoOcaso) : ''].filter(Boolean).join(' | ');
 
     const reg = {
       heli, mat,
@@ -5361,6 +5646,14 @@ function actualizarMatBloque(sel, matId) {
   const tareaEls = document.querySelectorAll('#b'+n+'-tareas-list > div[id^="btarea-'+n+'-"]');
   if (!tareaEls.length) { mostrarToast('Agrega al menos una tarea de vuelo','err'); return; }
 
+  // v46: validaciones de horas, OS repetida y límite preventivo de ocaso
+  {
+    const _osListB = [...tareaEls].map(el => ((document.getElementById('bt-'+n+'-'+el.id.replace('btarea-'+n+'-','')+'-os') || {value:''}).value || '').trim());
+    if (!validarAntesDeGuardar(document.querySelectorAll('#b'+n+'-tareas-list .vuelo-item'), heli, _osListB, keyStr,
+          function(){ guardarBloque(n); })) return;
+  }
+  const obsFinalB = [obs, _motivoOcaso ? ('Operación después del límite preventivo de ocaso: ' + _motivoOcaso) : ''].filter(Boolean).join(' | ');
+
   function leerVuelosBloque(contenedor) {
     const items = contenedor.querySelectorAll('.vuelo-item');
     const vuelos = [];
@@ -5371,8 +5664,7 @@ function actualizarMatBloque(sel, matId) {
       const [ih,im] = ini.split(':').map(Number);
       const [fh,fm] = fin.split(':').map(Number);
       let diffM = (fh*60+fm) - (ih*60+im);
-      if (diffM < 0 && Math.abs(diffM) <= 240) diffM += 24*60;
-      else if (diffM < 0) diffM = 0;
+      if (diffM < 0) diffM = 0; // v46: sin cruce de medianoche
       vuelos.push({
         ini, fin, hrs: Math.round(diffM/60*100)/100,
         origen: item.querySelector('.v-origen')?.value || '',
@@ -5418,7 +5710,7 @@ function actualizarMatBloque(sel, matId) {
       proyecto: proyectoT, base, piloto, copiloto, instructor,
       dutyIn, dutyOut, vuelos,
       gls: glsTarea, prog, cumpl,
-      estadoDia: estadoDiaB, causas:[], hTier:0, obs
+      estadoDia: estadoDiaB, causas:[], hTier:0, obs: obsFinalB
     };
 
     STORE[keyStr].registros.push(reg);
@@ -5992,6 +6284,8 @@ function syncConGS_jsonp(mes) {
 var _syncInterval = null;
 function iniciarSyncGS() {
   syncConGS();
+  // v46: histórico 12 meses para FTL (año y quincenas que cruzan de mes)
+  setTimeout(function(){ cargarHistoricoFTL(function(){ try { renderDashboard(); } catch(e) {} }); }, 4000);
   if (_syncInterval) clearInterval(_syncInterval);
   _syncInterval = setInterval(syncConGS, 5 * 60 * 1000);
 }
