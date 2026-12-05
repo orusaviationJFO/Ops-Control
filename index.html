@@ -1,6 +1,8 @@
 <!-- ============================================================
-     Control_helicopteros.html  —  v46
-     Generado: 2026-11-30 COT
+     Control_helicopteros.html  —  v47
+     Generado: 2026-12-05 COT
+     Cambios v47: Pilotos retirados de listas activas: Zúñiga, Murcia, Fonseca, Rivera.
+                  Nereyda Rojas agregada como copiloto del BELL 412.
      Cambios v46: BUGFIX horas imposibles. Se elimina la regla de "cruce de medianoche"
                   que sumaba 24 h cuando la llegada era menor que la salida (caso BK117
                   20/11, OS 1567: 14:54 a 13:00 quedó en 22,1 h). Ahora no se puede
@@ -577,7 +579,7 @@ label{font-size:var(--fs-sm);font-weight:600;color:var(--text);margin-bottom:4px
         background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.15);
         color:#1d4ed8;
         display:inline-block;
-      ">v46</div>
+      ">v47</div>
       <span id="gs-pending-badge" onclick="_revisarPendientes()" style="display:none;font-family:var(--mono);font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.15);color:#c53030;cursor:pointer;" title="Registros pendientes — toca para revisar"></span>
     </div>
     <div style="font-family:var(--mono);font-size:13px;color:rgba(255,255,255,0.9)" id="now-time"></div>
@@ -1306,14 +1308,14 @@ label{font-size:var(--fs-sm);font-weight:600;color:var(--text);margin-bottom:4px
       <div class="legend-dot" style="background:#e53e3e"></div>
       <div class="legend-text">
         <div class="legend-label">Bell 412 — HK-4767 / HK-4680</div>
-        <div class="legend-desc">Helicóptero pesado bimotora · Crew (piloto + copiloto) · Capacidad ~13 pax o ~1.800 kg cabina · Pilotos: Hodek, Bernal, Maldonado, Lara, Ibañez, Delgado · Copilotos: Cristancho, Fierro, Fonseca, Rivera, Antolinez · Instructores: Lara, Berbesi</div>
+        <div class="legend-desc">Helicóptero pesado bimotora · Crew (piloto + copiloto) · Capacidad ~13 pax o ~1.800 kg cabina · Pilotos: Hodek, Bernal, Maldonado, Lara, Ibañez, Delgado · Copilotos: Cristancho, Fierro, Antolinez, Berbesi, Rojas · Instructores: Lara, Berbesi</div>
       </div>
     </div>
     <div class="legend-item">
       <div class="legend-dot" style="background:#38a169"></div>
       <div class="legend-text">
         <div class="legend-label">AW109 Koala — HK-5444 / HK-5454 / HK-5459</div>
-        <div class="legend-desc">Helicóptero mediano bimotora · Single pilot · Pilotos: Cruz, Zuñiga, Murcia</div>
+        <div class="legend-desc">Helicóptero mediano bimotora · Single pilot · Pilotos: Cruz, Sánchez</div>
       </div>
     </div>
     <div class="legend-item">
@@ -1539,7 +1541,7 @@ function anotarProyectos(lista) {
 }
 // Copilotos conocidos — lista global para clasificar correctamente en selectores
 // Agregar aquí cualquier copiloto nuevo que llegue a la operación
-var COPILOTOS_CONOCIDOS  = ['Cristancho','Fierro','Fonseca','Rivera'];
+var COPILOTOS_CONOCIDOS  = ['Cristancho','Fierro','Antolinez','Berbesi','Rojas'];
 var INSTRUCTORES_CONOCIDOS = ['Lara','Berbesi','Cruz','Marín','Sandoval','Díaz'];
 var BITACORA_FILTRO_HELI = '';  // filtro aeronave en bitácora
 var _lastBitacoraData = null;  // cache del último gsDataOverride usado en bitácora
@@ -3231,11 +3233,11 @@ let vCount = 0;
 
 // ── Roster de pilotos por aeronave ──
 const PILOTOS = {
-  'KOALA':      { pilotos: ['Cruz','Zuñiga','Murcia','Sánchez'],                                                              copilotos: [],                    instructores: ['Lara','Berbesi','Cruz','Marín','Sandoval','Díaz'] },
+  'KOALA':      { pilotos: ['Cruz','Sánchez'],                                                                                 copilotos: [],                    instructores: ['Lara','Berbesi','Cruz','Marín','Sandoval','Díaz'] },
   'BK117':      { pilotos: ['Lopez','Acosta','Sánchez'],                                                                      copilotos: [],                    instructores: ['Lara','Berbesi','Cruz','Marín','Sandoval','Díaz'] },
-  'BELL 412':   { pilotos: ['Hodek','Bernal','Maldonado','Lara','Ibañez','Delgado','Sánchez','Berbesi'],                      copilotos: ['Cristancho','Fierro','Fonseca','Rivera','Antolinez','Berbesi'],   instructores: ['Lara','Berbesi','Cruz','Marín','Sandoval','Díaz'] },
-  'BELL 206L3': { pilotos: ['Cruz','Zuñiga','Murcia','Lopez','Acosta','Sánchez'],                                             copilotos: [],                    instructores: ['Lara','Berbesi','Cruz','Marín','Sandoval','Díaz'] },
-  'BELL 206L4': { pilotos: ['Cruz','Zuñiga','Murcia','Lopez','Acosta','Sánchez'],                                             copilotos: [],                    instructores: ['Lara','Berbesi','Cruz','Marín','Sandoval','Díaz'] },
+  'BELL 412':   { pilotos: ['Hodek','Bernal','Maldonado','Lara','Ibañez','Delgado','Sánchez','Berbesi'],                      copilotos: ['Cristancho','Fierro','Antolinez','Berbesi','Rojas'],              instructores: ['Lara','Berbesi','Cruz','Marín','Sandoval','Díaz'] },
+  'BELL 206L3': { pilotos: ['Cruz','Lopez','Acosta','Sánchez'],                                                               copilotos: [],                    instructores: ['Lara','Berbesi','Cruz','Marín','Sandoval','Díaz'] },
+  'BELL 206L4': { pilotos: ['Cruz','Lopez','Acosta','Sánchez'],                                                               copilotos: [],                    instructores: ['Lara','Berbesi','Cruz','Marín','Sandoval','Díaz'] },
 };
 
 function actualizarMat(sel) {
