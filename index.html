@@ -1,8 +1,9 @@
 <!-- ============================================================
      Control_helicopteros.html  —  v47
-     Generado: 2026-12-05 COT
+     Generado: 2026-12-06 COT
      Cambios v47: Pilotos retirados de listas activas: Zúñiga, Murcia, Fonseca, Rivera.
                   Nereyda Rojas agregada como copiloto del BELL 412.
+                  RIPA agregado como destino en todos los selectores de vuelo.
      Cambios v46: BUGFIX horas imposibles. Se elimina la regla de "cruce de medianoche"
                   que sumaba 24 h cuando la llegada era menor que la salida (caso BK117
                   20/11, OS 1567: 14:54 a 13:00 quedó en 22,1 h). Ahora no se puede
@@ -768,6 +769,7 @@ label{font-size:var(--fs-sm);font-weight:600;color:var(--text);margin-bottom:4px
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
         <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
       </select>
     </div>
     <div class="frow" id="frow-piloto"><label>Piloto <span style="color:var(--red)">*</span></label>
@@ -1413,6 +1415,7 @@ label{font-size:var(--fs-sm);font-weight:600;color:var(--text);margin-bottom:4px
         <select id="fd-base">
           <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
           <option value="Camp Pantanos 3">Camp Pantanos 3</option>
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
           <option value="Frontino">Frontino</option>
@@ -3397,6 +3400,7 @@ function addVuelo(tareaNum) {
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
             <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
             <option value="Camp Comitá">Camp Comitá</option>
           </optgroup>
         </select>
@@ -3426,6 +3430,7 @@ function addVuelo(tareaNum) {
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
             <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
             <option value="Camp Comitá">Camp Comitá</option>
           </optgroup>
         </select>
@@ -3470,6 +3475,7 @@ function addVuelo(tareaNum) {
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
             <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
           </select>
         </div>
         <div class="frow" style="margin-bottom:0"><label>Base destino</label>
@@ -3478,6 +3484,7 @@ function addVuelo(tareaNum) {
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
             <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
             <option value="Frontino">Frontino</option>
             <option value="Mutatá">Mutatá</option>
           </select>
@@ -3500,6 +3507,7 @@ function addVuelo(tareaNum) {
           <select class="v-reab-base" style="width:100%">
             <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
             <option value="Camp Pantanos 3">Camp Pantanos 3</option>
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
             <option value="Frontino">Frontino</option>
@@ -5100,6 +5108,7 @@ function agregarBloqueHeli() {
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
             <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
           </select>
         </div>
         <div class="frow"><label>Piloto</label>
@@ -5237,6 +5246,7 @@ function addVueloBloque(n) {
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
             <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
             <option value="Camp Comitá">Camp Comitá</option>
           </optgroup>
         </select>
@@ -5266,6 +5276,7 @@ function addVueloBloque(n) {
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
             <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
             <option value="Camp Comitá">Camp Comitá</option>
           </optgroup>
         </select>
@@ -5310,6 +5321,7 @@ function addVueloBloque(n) {
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
             <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
           </select>
         </div>
         <div class="frow" style="margin-bottom:0"><label>Base destino</label>
@@ -5318,6 +5330,7 @@ function addVueloBloque(n) {
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
             <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
             <option value="Frontino">Frontino</option>
             <option value="Mutatá">Mutatá</option>
           </select>
@@ -5340,6 +5353,7 @@ function addVueloBloque(n) {
           <select class="v-reab-base" style="width:100%">
             <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
             <option value="Camp Pantanos 3">Camp Pantanos 3</option>
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
             <option value="Frontino">Frontino</option>
@@ -5458,6 +5472,7 @@ function addVueloBloqueTask(n, tn) {
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
             <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
             <option value="Camp Comitá">Camp Comitá</option>
           </optgroup>
         </select>
@@ -5487,6 +5502,7 @@ function addVueloBloqueTask(n, tn) {
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
             <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
             <option value="Camp Comitá">Camp Comitá</option>
           </optgroup>
         </select>
@@ -5531,6 +5547,7 @@ function addVueloBloqueTask(n, tn) {
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
             <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
           </select>
         </div>
         <div class="frow" style="margin-bottom:0"><label>Base destino</label>
@@ -5539,6 +5556,7 @@ function addVueloBloqueTask(n, tn) {
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
             <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
             <option value="Frontino">Frontino</option>
             <option value="Mutatá">Mutatá</option>
           </select>
@@ -5561,6 +5579,7 @@ function addVueloBloqueTask(n, tn) {
           <select class="v-reab-base" style="width:100%">
             <option value="Camp La Rica 1">Camp La Rica 1</option>
             <option value="Camp La Rica 2">Camp La Rica 2</option>
+            <option value="RIPA">RIPA</option>
             <option value="Camp Pantanos 3">Camp Pantanos 3</option>
             <option value="Camp Pantanos 5">Camp Pantanos 5</option>
             <option value="Frontino">Frontino</option>
