@@ -1,6 +1,11 @@
 <!-- ============================================================
-     Control_helicopteros.html  —  v47
-     Generado: 2026-12-06 COT
+     Control_helicopteros.html  —  v48
+     Generado: 2026-12-13 COT
+     Cambios v48: Bell 412 (2 pilotos): quincena de 45 h a 75 h (RAC 135, helicópteros
+                  con dos pilotos). Día, mes y año sin cambio hasta confirmar con el MO de Helicol.
+                  BUGFIX racha de eslinga: un vuelo de otro tipo (pax, ferri) ya no reinicia
+                  el contador. Solo lo reinicia un descanso en tierra de 30 min o más.
+                  Se mantiene 3 h continuas y 30 min de descanso para todas las aeronaves.
      Cambios v47: Pilotos retirados de listas activas: Zúñiga, Murcia, Fonseca, Rivera.
                   Nereyda Rojas agregada como copiloto del BELL 412.
                   RIPA agregado como destino en todos los selectores de vuelo.
@@ -1252,7 +1257,7 @@ label{font-size:var(--fs-sm);font-weight:600;color:var(--text);margin-bottom:4px
 
   <!-- LÍMITES FTL -->
   <div class="legend" style="margin-top:10px">
-    <div class="legend-title">⏱ Límites FTL — RAC 4 · Sección 4.21.1.5.3</div>
+    <div class="legend-title">⏱ Límites FTL — RAC 135 helicópteros (por confirmar con el MO de cada operador)</div>
     <div style="background:var(--surface);border-radius:9px;overflow:hidden;margin-bottom:10px">
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;font-size:10px;font-family:var(--mono);background:var(--card2);padding:8px 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">
         <div>Configuración</div><div style="text-align:center">Día</div><div style="text-align:center">Quincena</div><div style="text-align:center">Mes</div><div style="text-align:center">Año</div>
@@ -1260,7 +1265,7 @@ label{font-size:var(--fs-sm);font-weight:600;color:var(--text);margin-bottom:4px
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;font-size:12px;padding:9px 10px;border-bottom:1px solid var(--border)">
         <div style="font-weight:600">Bell 412 (Crew 2P)</div>
         <div style="text-align:center;font-family:var(--mono);color:#e53e3e">7h</div>
-        <div style="text-align:center;font-family:var(--mono)">45h</div>
+        <div style="text-align:center;font-family:var(--mono)">75h</div>
         <div style="text-align:center;font-family:var(--mono)">75h</div>
         <div style="text-align:center;font-family:var(--mono)">800h</div>
       </div>
@@ -3053,7 +3058,7 @@ document.addEventListener('change', function(e) {
 });
 // ══ fin FTL v46 ═══════════════════════════════════════════════════
 const FTL_LIMITS = {
-  'BELL 412':   { dia: 7,  quincena: 45, mes: 75, anio: 800, crew: true  },
+  'BELL 412':   { dia: 7,  quincena: 75, mes: 75, anio: 800, crew: true  },
   'KOALA':      { dia: 5,  quincena: 45, mes: 75, anio: 800, crew: false },
   'BK117':      { dia: 5,  quincena: 45, mes: 75, anio: 800, crew: false },
   'BELL 206L3': { dia: 5,  quincena: 45, mes: 75, anio: 800, crew: false },
@@ -3108,12 +3113,11 @@ function calcVuelos() {
     }
 
     // Acumular LL continua
-    if (tipo === 'll') {
+    // v48: una vez inicia la eslinga, todo el tiempo de vuelo suma a la racha
+    // (pax, ferri, carga interna incluidos). Solo la reinicia un descanso
+    // en tierra de 30 min o más (ver arriba).
+    if (tipo === 'll' || llContinua > 0) {
       llContinua += hrs / 60; // horas (hrs está en minutos)
-    } else {
-      // Tipo diferente a LL también rompe la racha
-      llMaxContinua = Math.max(llMaxContinua, llContinua);
-      llContinua = 0;
     }
 
     prevTipo = tipo;
