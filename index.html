@@ -1,6 +1,10 @@
 <!-- ============================================================
-     Control_helicopteros.html  —  v53
+     Control_helicopteros.html  —  v54
      Generado: 2026-12-22 COT
+     Cambios v54: Pernocta solo dentro de la VENTANA DE OPERACIÓN del mes (la define Código.gs v5.26).
+                  · Fuera de la ventana (ej. 21-31 dic 2026): no se muestra la tarjeta, no se bloquea y no hay avisos.
+                  · Mi mes y el recordatorio cuentan solo los días de la ventana. Meses sin ventana: todo el mes.
+                  · REQUIERE Código.gs v5.26 (si no, la app funciona como antes, mes completo).
      Cambios v53: La hoja Pernocta manda sobre lo guardado en el teléfono.
                   · Al leer el mes desde el GS, se descartan del teléfono las pernoctas que no están en la hoja
                     (borradas por JuanFe o que nunca llegaron), salvo las que siguen pendientes de envío.
@@ -613,7 +617,7 @@ label{font-size:var(--fs-sm);font-weight:600;color:var(--text);margin-bottom:4px
         background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.15);
         color:#1d4ed8;
         display:inline-block;
-      ">v53</div>
+      ">v54</div>
       <span id="gs-pending-badge" onclick="_revisarPendientes()" style="display:none;font-family:var(--mono);font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.15);color:#c53030;cursor:pointer;" title="Registros pendientes — toca para revisar"></span>
     </div>
     <div style="font-family:var(--mono);font-size:13px;color:rgba(255,255,255,0.9)" id="now-time"></div>
@@ -6604,6 +6608,13 @@ function mostrarSelectorSOA(cancelable) {
 var PERNOCTA_LUGARES = ['La Rica', 'Pantanos', 'Mutatá'];
 var _pernoctaGS = {};   // 'YYYY-MM-DD|SOA' → lugar, leído de la hoja Pernocta
 var _pernoctaMesGS = '';
+var _pernoctaVentana = {};   // 'YYYY-MM' → {inicio, fin}, leído del GS
+// true si la fecha está dentro de la ventana de operación (o si aún no se conoce la ventana)
+function dentroVentanaV50(f) {
+  var v = _pernoctaVentana && _pernoctaVentana[f.slice(0,7)];
+  if (!v) return true;
+  return f >= v.inicio && f <= v.fin;
+}
 
 function _pernoctaLocal() {
   try { return JSON.parse(localStorage.getItem('pernocta_v50') || '{}') || {}; } catch(e) { return {}; }
@@ -6653,8 +6664,9 @@ function refrescarPernoctaV50() {
   if (!el) return;
   var soa = getNombreSOA();
   if (soa !== 'SOA sin identificar' && !esSOAV50(soa)) { el.style.display = 'none'; el.innerHTML = ''; return; }
-  el.style.display = '';
   var f = dkey(cur);
+  if (!dentroVentanaV50(f)) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = '';
   var lugar = soa === 'SOA sin identificar' ? '' : getPernoctaV50(f, soa);
   var esHoy = f === dkey(new Date());
   var pregunta = esHoy ? '¿Dónde pernoctas hoy?' : '¿Dónde pernoctaste el ' + _fmtDiaV50(f) + '?';
@@ -6695,6 +6707,7 @@ function diasSinPernoctaV50() {
   var out = [];
   for (var d = 1; d < parseInt(hoy.slice(8,10),10); d++) {
     var f = mes + '-' + (d < 10 ? '0' : '') + d;
+    if (!dentroVentanaV50(f)) continue;
     if (!getPernoctaV50(f, soa)) out.push(f);
   }
   return out;
@@ -6724,7 +6737,7 @@ function renderMiMesV50() {
   var filas = '', sin = 0;
   for (var d = ult; d >= 1; d--) {
     var f = mes + '-' + (d < 10 ? '0' : '') + d;
-    if (f > hoy) continue;
+    if (f > hoy || !dentroVentanaV50(f)) continue;
     var L = getPernoctaV50(f, soa);
     if (L) { cuentas[L]++; filas += '<div style="display:flex;justify-content:space-between;padding:9px 12px;border-top:1px solid var(--border);font-size:14px"><span style="font-weight:600">' + _fmtDiaV50(f) + '</span><span style="color:#276749;font-weight:600">' + L + '</span></div>'; }
     else {
@@ -6748,6 +6761,7 @@ function cargarPernoctaGSV50() {
     .then(function(r) { return r.json(); })
     .then(function(data) {
       if (!data || !Array.isArray(data.filas)) return;
+      if (data.ventana && data.ventana.inicio) _pernoctaVentana[mes] = data.ventana;
       _pernoctaGS = {};
       data.filas.forEach(function(r) { _pernoctaGS[r.fecha + '|' + r.soa] = r.lugar; });
       _pernoctaMesGS = mes;
@@ -6781,6 +6795,7 @@ function pernoctaOkV50() {
   var soa = getNombreSOA();
   if (soa === 'SOA sin identificar') { mostrarSelectorSOA(false); return false; }
   if (!esSOAV50(soa)) return true;   // consulta: no pernocta
+  if (!dentroVentanaV50(dkey(cur))) return true;   // fuera de la operación del mes
   if (getPernoctaV50(dkey(cur), soa)) return true;
   mostrarToast('🌙 Primero responde dónde pernoctas', 'err');
   var el = document.getElementById('pernocta-card');
