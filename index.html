@@ -1,6 +1,9 @@
 <!-- ============================================================
-     Control_helicopteros.html  —  v50
+     Control_helicopteros.html  —  v51
      Generado: 2026-12-22 COT
+     Cambios v51: Perfiles de SOLO CONSULTA en "¿Quién eres?": Juan Felipe y Eduardo.
+                  · No ven la tarjeta de pernocta, no se bloquea el guardado y no reciben recordatorios.
+                  · Se eligen una sola vez por teléfono/navegador. Código.gs v5.25 no cambia.
      Cambios v50: PERNOCTA diaria del SOA (La Rica / Pantanos / Mutatá) para dividir por proyecto la facturación a MCC.
                   · Tarjeta "Pernocta" al inicio de ✚ Vuelo: se responde una vez por SOA y por día (de la fecha que se está registrando).
                   · No deja guardar vuelos del día hasta responder la pernocta.
@@ -604,7 +607,7 @@ label{font-size:var(--fs-sm);font-weight:600;color:var(--text);margin-bottom:4px
         background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.15);
         color:#1d4ed8;
         display:inline-block;
-      ">v50</div>
+      ">v51</div>
       <span id="gs-pending-badge" onclick="_revisarPendientes()" style="display:none;font-family:var(--mono);font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.15);color:#c53030;cursor:pointer;" title="Registros pendientes — toca para revisar"></span>
     </div>
     <div style="font-family:var(--mono);font-size:13px;color:rgba(255,255,255,0.9)" id="now-time"></div>
@@ -6518,14 +6521,17 @@ function validarDuplicacionBloqueGLS(input, n) {
 
 // ── Identificación del SOA (v50: lista fija) ─────────────────────
 var SOA_LISTA = ['Paco', 'Federico', 'Miguel Ángel'];
+var CONSULTA_LISTA = ['Juan Felipe', 'Eduardo'];   // revisan datos; no registran ni pernoctan
+function esSOAV50(n) { return SOA_LISTA.indexOf(n) >= 0; }
 function _normSOA(s) {
   return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
 function _canonSOA(s) {
   var n = _normSOA(s);
   if (!n) return '';
-  for (var i = 0; i < SOA_LISTA.length; i++) {
-    if (_normSOA(SOA_LISTA[i]) === n) return SOA_LISTA[i];
+  var todos = SOA_LISTA.concat(CONSULTA_LISTA);
+  for (var i = 0; i < todos.length; i++) {
+    if (_normSOA(todos[i]) === n) return todos[i];
   }
   return '';
 }
@@ -6563,8 +6569,10 @@ function mostrarSelectorSOA(cancelable) {
     '<div style="font-size:18px;font-weight:700">¿Quién eres?</div>' +
     '<div style="font-size:13px;color:var(--muted);line-height:1.4">Elige tu nombre. Así tus registros y tu pernocta quedan siempre con el mismo nombre.</div>' +
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">';
-  SOA_LISTA.forEach(function(n, i) {
+  var TODOS = SOA_LISTA.concat(CONSULTA_LISTA);
+  TODOS.forEach(function(n, i) {
     var sel = n === actual;
+    if (i === SOA_LISTA.length) h += '</div><div style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px">Solo consulta</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">';
     h += '<button type="button" data-soa="' + i + '" style="min-height:56px;border-radius:10px;border:' + (sel ? '2px solid var(--accent)' : '1.5px solid var(--border)') +
       ';background:' + (sel ? 'rgba(229,62,62,.08)' : 'var(--card)') + ';color:var(--text);font-size:16px;font-weight:700;cursor:pointer">' + n + '</button>';
   });
@@ -6573,7 +6581,7 @@ function mostrarSelectorSOA(cancelable) {
   document.body.appendChild(ov);
   ov.querySelectorAll('button[data-soa]').forEach(function(b) {
     b.onclick = function() {
-      localStorage.setItem('soa_nombre', SOA_LISTA[parseInt(b.getAttribute('data-soa'), 10)]);
+      localStorage.setItem('soa_nombre', TODOS[parseInt(b.getAttribute('data-soa'), 10)]);
       ov.remove();
       actualizarBadgeSOA();
       refrescarPernoctaV50();
@@ -6602,6 +6610,7 @@ function getPernoctaV50(fecha, soa) {
 function guardarPernoctaV50(fecha, lugar, soa) {
   soa = soa || getNombreSOA();
   if (soa === 'SOA sin identificar') { mostrarSelectorSOA(false); return false; }
+  if (!esSOAV50(soa)) return false;
   if (PERNOCTA_LUGARES.indexOf(lugar) < 0) return false;
   var l = _pernoctaLocal(); l[fecha + '|' + soa] = lugar;
   try { localStorage.setItem('pernocta_v50', JSON.stringify(l)); } catch(e) {}
@@ -6637,6 +6646,8 @@ function refrescarPernoctaV50() {
   var el = document.getElementById('pernocta-card');
   if (!el) return;
   var soa = getNombreSOA();
+  if (soa !== 'SOA sin identificar' && !esSOAV50(soa)) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = '';
   var f = dkey(cur);
   var lugar = soa === 'SOA sin identificar' ? '' : getPernoctaV50(f, soa);
   var esHoy = f === dkey(new Date());
@@ -6672,7 +6683,7 @@ var _avisoPernoctaMostrado = false;
 // la hoja Pernocta del GS para ese mes (evita falsas alarmas por no tener internet).
 function diasSinPernoctaV50() {
   var soa = getNombreSOA();
-  if (soa === 'SOA sin identificar') return [];
+  if (!esSOAV50(soa)) return [];
   var hoy = dkey(new Date()), mes = hoy.slice(0,7);
   if (_pernoctaMesGS !== mes) return [];
   var out = [];
@@ -6746,6 +6757,7 @@ function cargarPernoctaGSV50() {
 function pernoctaOkV50() {
   var soa = getNombreSOA();
   if (soa === 'SOA sin identificar') { mostrarSelectorSOA(false); return false; }
+  if (!esSOAV50(soa)) return true;   // consulta: no pernocta
   if (getPernoctaV50(dkey(cur), soa)) return true;
   mostrarToast('🌙 Primero responde dónde pernoctas', 'err');
   var el = document.getElementById('pernocta-card');
