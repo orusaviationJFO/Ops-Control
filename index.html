@@ -1,6 +1,8 @@
 <!-- ============================================================
-     Control_helicopteros.html  —  v51
+     Control_helicopteros.html  —  v52
      Generado: 2026-12-22 COT
+     Cambios v52: Texto de la pregunta de pernocta: "¿Dónde pernoctas hoy?" (día actual) o "¿Dónde pernoctaste el Lun 21?" (otro día).
+                  · Aclara que la pernocta es la noche del MISMO día que se registra, no la anterior. Sin cambios de lógica ni de Código.gs.
      Cambios v51: Perfiles de SOLO CONSULTA en "¿Quién eres?": Juan Felipe y Eduardo.
                   · No ven la tarjeta de pernocta, no se bloquea el guardado y no reciben recordatorios.
                   · Se eligen una sola vez por teléfono/navegador. Código.gs v5.25 no cambia.
@@ -607,7 +609,7 @@ label{font-size:var(--fs-sm);font-weight:600;color:var(--text);margin-bottom:4px
         background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.15);
         color:#1d4ed8;
         display:inline-block;
-      ">v51</div>
+      ">v52</div>
       <span id="gs-pending-badge" onclick="_revisarPendientes()" style="display:none;font-family:var(--mono);font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.15);color:#c53030;cursor:pointer;" title="Registros pendientes — toca para revisar"></span>
     </div>
     <div style="font-family:var(--mono);font-size:13px;color:rgba(255,255,255,0.9)" id="now-time"></div>
@@ -6651,7 +6653,7 @@ function refrescarPernoctaV50() {
   var f = dkey(cur);
   var lugar = soa === 'SOA sin identificar' ? '' : getPernoctaV50(f, soa);
   var esHoy = f === dkey(new Date());
-  var titulo = esHoy ? 'esta noche' : 'la noche del ' + _fmtDiaV50(f);
+  var pregunta = esHoy ? '¿Dónde pernoctas hoy?' : '¿Dónde pernoctaste el ' + _fmtDiaV50(f) + '?';
   var h = '';
   var pend = diasSinPernoctaV50();
   if (pend.length) {
@@ -6667,9 +6669,9 @@ function refrescarPernoctaV50() {
     h += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">' +
         '<div class="fsec" style="margin-bottom:0;border:none;padding:0">🌙 Pernocta</div>' +
         '<span style="background:#e53e3e;color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;white-space:nowrap">Una vez al día</span></div>' +
-        '<div style="font-size:18px;font-weight:700;margin-bottom:10px">¿Dónde pernoctas ' + titulo + '?</div>' +
+        '<div style="font-size:18px;font-weight:700;margin-bottom:10px">' + pregunta + '</div>' +
         _btnsPernocta('elegirPernoctaV50') +
-        '<div style="font-size:13px;color:var(--muted);margin-top:8px;line-height:1.4">Con esto se define qué proyecto apoyas ese día.</div>';
+        '<div style="font-size:13px;color:var(--muted);margin-top:8px;line-height:1.4">Es donde duermes la noche de ' + (esHoy ? 'hoy' : 'ese mismo día') + '. Con esto se define qué proyecto apoyas ' + (esHoy ? 'hoy' : 'ese día') + '.</div>';
   }
   h += '<div style="margin-top:8px"><a href="#" onclick="toggleMiMesV50();return false" style="font-size:13px;font-weight:600;color:var(--accent)">' +
        (_miMesAbierto ? 'Ocultar mi mes' : 'Ver mi mes') + '</a></div><div id="pernocta-mes"></div>';
