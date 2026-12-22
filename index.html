@@ -1,6 +1,10 @@
 <!-- ============================================================
-     Control_helicopteros.html  —  v52
+     Control_helicopteros.html  —  v53
      Generado: 2026-12-22 COT
+     Cambios v53: La hoja Pernocta manda sobre lo guardado en el teléfono.
+                  · Al leer el mes desde el GS, se descartan del teléfono las pernoctas que no están en la hoja
+                    (borradas por JuanFe o que nunca llegaron), salvo las que siguen pendientes de envío.
+                  · Evita que quede "registrado" en la app un día que la hoja no tiene. Sin cambios de Código.gs.
      Cambios v52: Texto de la pregunta de pernocta: "¿Dónde pernoctas hoy?" (día actual) o "¿Dónde pernoctaste el Lun 21?" (otro día).
                   · Aclara que la pernocta es la noche del MISMO día que se registra, no la anterior. Sin cambios de lógica ni de Código.gs.
      Cambios v51: Perfiles de SOLO CONSULTA en "¿Quién eres?": Juan Felipe y Eduardo.
@@ -609,7 +613,7 @@ label{font-size:var(--fs-sm);font-weight:600;color:var(--text);margin-bottom:4px
         background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.15);
         color:#1d4ed8;
         display:inline-block;
-      ">v52</div>
+      ">v53</div>
       <span id="gs-pending-badge" onclick="_revisarPendientes()" style="display:none;font-family:var(--mono);font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.15);color:#c53030;cursor:pointer;" title="Registros pendientes — toca para revisar"></span>
     </div>
     <div style="font-family:var(--mono);font-size:13px;color:rgba(255,255,255,0.9)" id="now-time"></div>
@@ -6744,8 +6748,25 @@ function cargarPernoctaGSV50() {
     .then(function(r) { return r.json(); })
     .then(function(data) {
       if (!data || !Array.isArray(data.filas)) return;
+      _pernoctaGS = {};
       data.filas.forEach(function(r) { _pernoctaGS[r.fecha + '|' + r.soa] = r.lugar; });
       _pernoctaMesGS = mes;
+      // La hoja manda: se quitan del teléfono las pernoctas del mes que la hoja no tiene,
+      // salvo las que aún están en cola de envío.
+      try {
+        var pend = {};
+        (_gsPending || []).forEach(function(it) {
+          var q = it && it.payload;
+          if (q && q.tipo === 'pernocta') pend[q.fecha + '|' + q.soa] = true;
+        });
+        var loc = _pernoctaLocal(), cambio = false;
+        Object.keys(loc).forEach(function(k) {
+          if (k.slice(0,7) !== mes) return;
+          if (_pernoctaGS[k] === undefined && !pend[k]) { delete loc[k]; cambio = true; }
+          else if (_pernoctaGS[k] !== undefined && !pend[k]) { delete loc[k]; cambio = true; }  // ya está en la hoja
+        });
+        if (cambio) localStorage.setItem('pernocta_v50', JSON.stringify(loc));
+      } catch(e) {}
       refrescarPernoctaV50();
       if (!_avisoPernoctaMostrado) {
         var pend = diasSinPernoctaV50();
