@@ -1,6 +1,25 @@
 <!-- ============================================================
-     Control_helicopteros.html  —  v48
-     Generado: 2026-12-13 COT
+     Control_helicopteros.html  —  v50
+     Generado: 2026-12-22 COT
+     Cambios v50: PERNOCTA diaria del SOA (La Rica / Pantanos / Mutatá) para dividir por proyecto la facturación a MCC.
+                  · Tarjeta "Pernocta" al inicio de ✚ Vuelo: se responde una vez por SOA y por día (de la fecha que se está registrando).
+                  · No deja guardar vuelos del día hasta responder la pernocta.
+                  · "Mi mes": lista de días con su lugar, resumen de días por lugar y botones para completar días olvidados.
+                  · El SOA se elige de una lista fija (Paco, Federico, Miguel Ángel) en vez de escribir el nombre.
+                  · Recordatorio: al abrir la app avisa (aviso rojo + mensaje) si hay días anteriores del mes sin pernocta.
+                  · REQUIERE Código.gs v5.25 (hoja "Pernocta"). Sin él la app guarda local y reintenta el envío.
+     Cambios v49: "Reab. campo" ahora suma al combustible (columna U) de SU pierna.
+                  Antes los galones quedaban solo en Observaciones y la columna U en 0.
+                  · Pierna con factura 80 + Reab. campo 25 = 105 gls en esa pierna.
+                  · Cada Reab. campo va en la pierna donde se registró (no en la pierna 1).
+                  · El formulario muestra por pierna cuánto suma el Reab. campo y el total de la pierna.
+                  · La nota "Reab. campo: X GLS desde ..." sigue en Observaciones.
+                  · El descuento del tanque de campamento ahora reconoce Camp La Rica 1/2 (tanque La Rica)
+                    y Camp Pantanos 3/5 (tanque Pantanos); antes solo descontaba Frontino. RIPA no tiene tanque.
+                  · Mutatá se descuenta solo por el tanqueo propio de la pierna, sin restarle el Reab. campo.
+                  · "Reab. campo" también deja nota y descuento en bloques de aeronave adicional.
+                  · Traslado de bidones sin cambios: no suma a la columna U.
+                  · Badge de versión corregido (v48 mostraba v47).
      Cambios v48: Bell 412 (2 pilotos): quincena de 45 h a 75 h (RAC 135, helicópteros
                   con dos pilotos). Día, mes y año sin cambio hasta confirmar con el MO de Helicol.
                   BUGFIX racha de eslinga: un vuelo de otro tipo (pax, ferri) ya no reinicia
@@ -585,7 +604,7 @@ label{font-size:var(--fs-sm);font-weight:600;color:var(--text);margin-bottom:4px
         background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.15);
         color:#1d4ed8;
         display:inline-block;
-      ">v47</div>
+      ">v50</div>
       <span id="gs-pending-badge" onclick="_revisarPendientes()" style="display:none;font-family:var(--mono);font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.15);color:#c53030;cursor:pointer;" title="Registros pendientes — toca para revisar"></span>
     </div>
     <div style="font-family:var(--mono);font-size:13px;color:rgba(255,255,255,0.9)" id="now-time"></div>
@@ -636,7 +655,7 @@ label{font-size:var(--fs-sm);font-weight:600;color:var(--text);margin-bottom:4px
 
 <!-- DASHBOARD -->
 <div class="view active" id="view-dashboard">
-<div style="text-align:right;padding:2px 14px 0;display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap"><span id="soa-badge" onclick="cambiarNombreSOA()" style="font-size:11px;color:var(--muted);font-family:var(--mono);cursor:pointer" title="Clic para cambiar tu nombre">👤 Sin identificar</span><span id="gs-sync-badge" style="font-size:10px;color:var(--muted);font-family:var(--mono);cursor:pointer" onclick="syncConGS()" title="Toca para sincronizar">⬤ GS --:--</span></div>
+<div style="text-align:right;padding:2px 14px 0;display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap"><span id="soa-badge" onclick="cambiarNombreSOA()" style="font-size:11px;color:var(--muted);font-family:var(--mono);cursor:pointer" title="Toca para cambiar quién eres">👤 Sin identificar</span><span id="gs-sync-badge" style="font-size:10px;color:var(--muted);font-family:var(--mono);cursor:pointer" onclick="syncConGS()" title="Toca para sincronizar">⬤ GS --:--</span></div>
 
   <div id="ftl-alertas"></div>
   <!-- ① HORAS TOTALES MES — Hero card -->
@@ -720,6 +739,7 @@ label{font-size:var(--fs-sm);font-weight:600;color:var(--text);margin-bottom:4px
 
 <!-- REGISTRO DE VUELO -->
 <div class="view" id="view-registro">
+  <div class="fcard" id="pernocta-card" style="border:2px solid var(--accent)"></div>
   <div class="fcard">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
       <div class="fsec" style="margin-bottom:0">Aeronave y base</div>
@@ -1617,6 +1637,7 @@ function updateDate(){
   document.getElementById('date-day').innerHTML=fmtDay(cur)+(hasData(cur)?'<span class="has-data"></span>':'');
   const pk = document.getElementById('date-picker');
   if (pk) pk.value = dkey(cur);
+  try { if (typeof refrescarPernoctaV50 === 'function' && typeof PERNOCTA_LUGARES !== 'undefined') refrescarPernoctaV50(); } catch(e) {}
 }
 function changeDay(d){
   const prev = dkey(cur).slice(0,7);
@@ -3521,7 +3542,7 @@ function addVuelo(tareaNum) {
           <input type="number" class="v-reab-gls" placeholder="0" min="0" step="1" style="width:100%">
         </div>
       </div>
-      <div style="font-size:11px;color:#92400e;margin-top:6px">⚠ Registra solo si la aeronave reabastecció desde un tanque satélite — no desde Mutatá</div>
+      <div style="font-size:11px;color:#92400e;margin-top:6px">⚠ Registra solo si la aeronave reabastecció desde un tanque satélite — no desde Mutatá. Estos galones se suman al combustible de esta pierna: no los repitas en «Tanqueo en este vuelo».</div>
     </div>
     <div class="frow" style="margin-bottom:0;margin-top:6px">
       <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:#f59e0b">
@@ -3553,6 +3574,54 @@ function toggleReabCampo(cb) {
   const panel = item.querySelector('.v-reab-campo');
   if (panel) panel.style.display = cb.checked ? 'block' : 'none';
 }
+
+// v49: resumen visible por pierna — dónde queda el Reab. campo y cuánto suma al combustible de esa pierna
+function actualizarResumenReabV49(item) {
+  if (!item) return;
+  const panel = item.querySelector('.v-reab-campo');
+  if (!panel) return;
+  const chk  = item.querySelector('.v-tiene-reab-campo');
+  let box = item.querySelector('.v-reab-resumen');
+  if (!box) {
+    box = document.createElement('div');
+    box.className = 'v-reab-resumen';
+    box.style.cssText = 'margin-top:8px;padding:7px 9px;border-radius:6px;background:rgba(245,158,11,0.15);color:#b45309;font-size:12px;font-weight:600;line-height:1.5';
+    panel.appendChild(box);
+  }
+  const reab = (chk && chk.checked) ? (parseFloat(item.querySelector('.v-reab-gls')?.value) || 0) : 0;
+  if (reab <= 0) { box.style.display = 'none'; box.textContent = ''; return; }
+  const base  = item.querySelector('.v-reab-base')?.value || '';
+  const tanq  = parseFloat(item.querySelector('.v-gls')?.value) || 0;
+  const cont  = item.parentElement;
+  const piernas = cont ? Array.from(cont.children).filter(el => el.classList && el.classList.contains('vuelo-item')) : [item];
+  const nPierna = Math.max(1, piernas.indexOf(item) + 1);
+  const etiqueta = (item.querySelector('.vi-num')?.textContent || '').trim();
+  const total = tanq + reab;
+  const detalle = tanq > 0
+    ? `${tanq} tanqueo + ${reab} Reab. campo = ${total} gls`
+    : `${reab} gls (solo Reab. campo)`;
+  box.style.display = 'block';
+  box.textContent = `✔ Reab. campo ${reab} gls desde ${base} → queda en la pierna ${nPierna} de esta tarea${etiqueta ? ' (' + etiqueta + ')' : ''}. Combustible de esta pierna: ${detalle}.`;
+}
+function refrescarResumenesReabV49() {
+  document.querySelectorAll('.vuelo-item .v-tiene-reab-campo').forEach(function(c) {
+    actualizarResumenReabV49(c.closest('.vuelo-item'));
+  });
+}
+['input', 'change'].forEach(function(ev) {
+  document.addEventListener(ev, function(e) {
+    const t = e.target;
+    if (!t || !t.classList) return;
+    if (t.classList.contains('v-gls') || t.classList.contains('v-reab-gls') ||
+        t.classList.contains('v-reab-base') || t.classList.contains('v-tiene-reab-campo')) {
+      refrescarResumenesReabV49();
+    }
+  });
+});
+document.addEventListener('click', function(e) {
+  const t = e.target;
+  if (t && t.classList && t.classList.contains('vi-del')) setTimeout(refrescarResumenesReabV49, 0);
+});
 
 
 // ══ v46: VALIDACIONES ANTES DE GUARDAR ═══════════════════════════
@@ -3656,6 +3725,7 @@ function pedirMotivoOcaso(fin, limite, ocaso, reintentar) {
 
 var _guardando = false;
 function guardarRegistro() {
+  if (!pernoctaOkV50()) return;
   if (_guardando) { mostrarToast('⚠ Ya se está guardando, espera un momento…', 'err'); return; }
   _guardando = true;
   // Auto-reset en 6 s por si una validación temprana hace return antes de llegar al final
@@ -3820,32 +3890,11 @@ function guardarRegistro() {
       }
     });
 
-    // Reabastecimiento desde tanque satélite: descontar del satélite, no de Mutatá
-    const reabCampoVuelos = vuelos.filter(v => v.reab_campo && v.reab_campo.gls > 0);
-    if (reabCampoVuelos.length > 0) {
-      reabCampoVuelos.forEach(v => {
-        const rBase = v.reab_campo.base;
-        const rGls  = v.reab_campo.gls;
-        if (rBase && FUEL_NIVEL[rBase] !== undefined) {
-          const antesR  = FUEL_NIVEL[rBase];
-          const despuesR = Math.max(0, antesR - rGls);
-          FUEL_NIVEL[rBase] = despuesR;
-          enviarASheets({ tipo: 'combustible', fecha: keyStr,
-            hora: new Date().toTimeString().slice(0,5),
-            base: rBase, heli, mat, gls: 0, drenaje: 0, consumo: rGls,
-            nivelAnt: Math.round(antesR), nivelPost: Math.round(despuesR),
-            ref: `Consumo satélite ${rBase} — ${heli} OS:${os}`, obs: '' });
-        }
-      });
-      // Guardar snapshot niveles actualizado
-      enviarASheets({ tipo: 'nivel_combustible', fecha: keyStr,
-        hora: new Date().toTimeString().slice(0,5),
-        niveles: Object.assign({}, FUEL_NIVEL), registradoPor: 'Consumo satélite' });
-    }
+    // v49: Reab. campo descuenta del tanque satélite (una vez por Reab.), no de Mutatá
+    descontarReabCampoV49(vuelos, keyStr, heli, mat, os);
 
-    // Consumo normal desde Mutatá (solo si no hubo reab_campo en todos los vuelos)
-    const glsReabCampo = reabCampoVuelos.reduce((a, v) => a + (v.reab_campo?.gls || 0), 0);
-    const glsDesdeAcopio = Math.max(0, glsConsumidos - glsReabCampo);
+    // Consumo normal desde Mutatá: solo el tanqueo propio de la pierna (el Reab. campo es aparte)
+    const glsDesdeAcopio = glsConsumidos;
     if (glsDesdeAcopio > 0 && base && FUEL_NIVEL[base] !== undefined) {
       const antes   = FUEL_NIVEL[base];
       const despues = Math.max(0, antes - glsDesdeAcopio);
@@ -3927,6 +3976,42 @@ const CAPS = {
   'Pantanos':   500,
   'La Rica':    500,
 };
+
+// v49: el selector de Reab. campo usa nombres de campamento; FUEL_NIVEL tiene un tanque por columna.
+// RIPA no tiene tanque en NivelCombustible: queda la nota pero no hay descuento.
+const TANQUE_SATELITE = {
+  'Camp La Rica 1': 'La Rica',
+  'Camp La Rica 2': 'La Rica',
+  'Camp Pantanos 3': 'Pantanos',
+  'Camp Pantanos 5': 'Pantanos',
+  'Frontino': 'Frontino'
+};
+function tanqueSatelite(nombre) { return TANQUE_SATELITE[nombre] || nombre; }
+
+// v49: descuenta del tanque satélite cada Reab. campo, una sola vez por Reab.
+function descontarReabCampoV49(vuelos, keyStr, heli, mat, os) {
+  const reabs = vuelos.filter(v => v.reab_campo && v.reab_campo.gls > 0);
+  if (reabs.length === 0) return;
+  reabs.forEach(v => {
+    const rBase   = v.reab_campo.base;
+    const rTanque = tanqueSatelite(rBase);
+    const rGls    = v.reab_campo.gls;
+    if (rTanque && FUEL_NIVEL[rTanque] !== undefined) {
+      const antesR   = FUEL_NIVEL[rTanque];
+      const despuesR = Math.max(0, antesR - rGls);
+      FUEL_NIVEL[rTanque] = despuesR;
+      enviarASheets({ tipo: 'combustible', fecha: keyStr,
+        hora: new Date().toTimeString().slice(0,5),
+        base: rTanque, heli, mat, gls: 0, drenaje: 0, consumo: rGls,
+        nivelAnt: Math.round(antesR), nivelPost: Math.round(despuesR),
+        ref: `Consumo satélite ${rBase} — ${heli} OS:${os}`, obs: '' });
+    }
+  });
+  // Guardar snapshot niveles actualizado
+  enviarASheets({ tipo: 'nivel_combustible', fecha: keyStr,
+    hora: new Date().toTimeString().slice(0,5),
+    niveles: Object.assign({}, FUEL_NIVEL), registradoPor: 'Consumo satélite' });
+}
 
 // Nivel actual de cada base (GLS) — siempre sobreescrito por GS al sincronizar
 // Estos valores son solo el estado inicial antes del primer sync
@@ -4572,6 +4657,13 @@ document.addEventListener('change', e => {
     // Si ningún vuelo tiene GLS, se usa el campo de tarea como valor total.
     const glsVuelosTotal = (registro.vuelos || []).reduce((a, v) => a + (parseFloat(v.gls) || 0), 0);
     const glsPayload = glsVuelosTotal > 0 ? 0 : (registro.gls || 0);
+    // v49: el Reab. campo de una pierna se suma al gls de ESA pierna (columna U del GS).
+    // La regla anterior (glsPayload) se calcula solo con el tanqueo propio, antes de sumar el Reab.
+    // Traslado de bidones NO entra aquí.
+    const vuelosPayload = (registro.vuelos || []).map(function(v) {
+      const rc = (v.reab_campo && parseFloat(v.reab_campo.gls) > 0) ? parseFloat(v.reab_campo.gls) : 0;
+      return rc > 0 ? Object.assign({}, v, { gls: (parseFloat(v.gls) || 0) + rc }) : v;
+    });
     return {
       tipo:      "vuelo",
       fecha:     fecha,
@@ -4584,7 +4676,7 @@ document.addEventListener('change', e => {
       dutyIn:    registro.dutyIn,
       dutyOut:   registro.dutyOut,
       hrsDuty:   calcHrsDuty(registro.dutyIn, registro.dutyOut),
-      vuelos:    registro.vuelos,
+      vuelos:    vuelosPayload,
       gls:       glsPayload,
       tank:      registro.tank,
       prog:      registro.prog,
@@ -4646,7 +4738,7 @@ inicializarPilotos();
 })();
 iniciarSyncGS();
 renderNivelInicial();
-inicializarSOA();
+// (inicializarSOA y cargarPernoctaGSV50 se llaman al final del script, cuando ya existen sus variables)
 
 // Inicializar selectores Duty IN/OUT 24h del bloque principal
 (function() {
@@ -5367,7 +5459,7 @@ function addVueloBloque(n) {
           <input type="number" class="v-reab-gls" placeholder="0" min="0" step="1" style="width:100%">
         </div>
       </div>
-      <div style="font-size:11px;color:#92400e;margin-top:6px">⚠ Registra solo si la aeronave reabastecció desde un tanque satélite — no desde Mutatá</div>
+      <div style="font-size:11px;color:#92400e;margin-top:6px">⚠ Registra solo si la aeronave reabastecció desde un tanque satélite — no desde Mutatá. Estos galones se suman al combustible de esta pierna: no los repitas en «Tanqueo en este vuelo».</div>
     </div>
     <div class="frow" style="margin-bottom:0;margin-top:6px">
       <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:#f59e0b">
@@ -5593,7 +5685,7 @@ function addVueloBloqueTask(n, tn) {
           <input type="number" class="v-reab-gls" placeholder="0" min="0" step="1" style="width:100%">
         </div>
       </div>
-      <div style="font-size:11px;color:#92400e;margin-top:6px">⚠ Registra solo si la aeronave reabastecció desde un tanque satélite — no desde Mutatá</div>
+      <div style="font-size:11px;color:#92400e;margin-top:6px">⚠ Registra solo si la aeronave reabastecció desde un tanque satélite — no desde Mutatá. Estos galones se suman al combustible de esta pierna: no los repitas en «Tanqueo en este vuelo».</div>
     </div>
     <div class="frow" style="margin-bottom:0;margin-top:6px">
       <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:#f59e0b">
@@ -5640,6 +5732,7 @@ function actualizarMatBloque(sel, matId) {
       ['Lara','Berbesi','Cruz','Marín','Sandoval','Díaz'].map(function(p){ return '<option value="'+p+'">'+p+'</option>'; }).join('');
   }
 }function guardarBloque(n) {
+  if (!pernoctaOkV50()) return;
   const heliVal = document.getElementById('b'+n+'-heli').value;
   if (!heliVal) { mostrarToast('Selecciona el helicóptero adicional','err'); return; }
   const [heli, mat] = heliVal.split('|');
@@ -5730,12 +5823,17 @@ function actualizarMatBloque(sel, matId) {
     const vuelos     = leerVuelosBloque(tareaEl);
     if (!vuelos.length) return;
 
+    // v49: nota de Reab. campo en Observaciones (igual que el bloque principal)
+    const reabStrB = vuelos
+      .filter(v => v.reab_campo && v.reab_campo.gls > 0)
+      .map(v => `Reab. campo: ${v.reab_campo.gls} GLS desde ${v.reab_campo.base}`)
+      .join(' | ');
     const reg = {
       heli, mat, os,
       proyecto: proyectoT, base, piloto, copiloto, instructor,
       dutyIn, dutyOut, vuelos,
       gls: glsTarea, prog, cumpl,
-      estadoDia: estadoDiaB, causas:[], hTier:0, obs: obsFinalB
+      estadoDia: estadoDiaB, causas:[], hTier:0, obs: [obsFinalB, reabStrB].filter(Boolean).join(' | ')
     };
 
     STORE[keyStr].registros.push(reg);
@@ -5746,6 +5844,8 @@ function actualizarMatBloque(sel, matId) {
     // REGLA ANTI-DUPLICACIÓN: igual que bloque principal.
     const glsVuelos = vuelos.reduce((a,v)=>a+(v.gls||0),0);
     const glsConsumidos = glsVuelos > 0 ? glsVuelos : glsTarea;
+    // v49: Reab. campo descuenta del tanque satélite (una vez por Reab.)
+    descontarReabCampoV49(vuelos, keyStr, heli, mat, os);
     if (glsConsumidos > 0 && base && FUEL_NIVEL[base] !== undefined) {
       const antes   = FUEL_NIVEL[base];
       const despues = Math.max(0, antes - glsConsumidos);
@@ -6416,38 +6516,241 @@ function validarDuplicacionBloqueGLS(input, n) {
 }
 
 
-// ── Identificación del SOA ────────────────────────────────────────
-function inicializarSOA() {
-  var nombre = localStorage.getItem('soa_nombre');
-  if (!nombre) {
-    nombre = prompt('¿Cuál es tu nombre? (Se guardará para identificar tus registros)', '');
-    if (nombre && nombre.trim()) {
-      localStorage.setItem('soa_nombre', nombre.trim());
-    }
+// ── Identificación del SOA (v50: lista fija) ─────────────────────
+var SOA_LISTA = ['Paco', 'Federico', 'Miguel Ángel'];
+function _normSOA(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+function _canonSOA(s) {
+  var n = _normSOA(s);
+  if (!n) return '';
+  for (var i = 0; i < SOA_LISTA.length; i++) {
+    if (_normSOA(SOA_LISTA[i]) === n) return SOA_LISTA[i];
   }
+  return '';
+}
+function inicializarSOA() {
+  var canon = _canonSOA(localStorage.getItem('soa_nombre'));
+  if (canon) localStorage.setItem('soa_nombre', canon);   // normaliza tildes/mayúsculas
+  else { try { localStorage.removeItem('soa_nombre'); } catch(e) {} mostrarSelectorSOA(false); }
   actualizarBadgeSOA();
+  refrescarPernoctaV50();
 }
 
 function getNombreSOA() {
-  return localStorage.getItem('soa_nombre') || 'SOA sin identificar';
+  return _canonSOA(localStorage.getItem('soa_nombre')) || 'SOA sin identificar';
 }
 
 function actualizarBadgeSOA() {
   var el = document.getElementById('soa-badge');
   if (el) {
-    var nombre = localStorage.getItem('soa_nombre');
+    var nombre = _canonSOA(localStorage.getItem('soa_nombre'));
     el.textContent = nombre ? '👤 ' + nombre : '👤 Sin identificar';
-    el.title = 'Clic para cambiar tu nombre';
+    el.title = 'Toca para cambiar quién eres';
   }
 }
 
-function cambiarNombreSOA() {
-  var actual = localStorage.getItem('soa_nombre') || '';
-  var nuevo = prompt('Ingresa tu nombre:', actual);
-  if (nuevo && nuevo.trim()) {
-    localStorage.setItem('soa_nombre', nuevo.trim());
-    actualizarBadgeSOA();
+function cambiarNombreSOA() { mostrarSelectorSOA(true); }
+
+function mostrarSelectorSOA(cancelable) {
+  var ov = document.getElementById('soa-selector-ov');
+  if (ov) ov.remove();
+  ov = document.createElement('div');
+  ov.id = 'soa-selector-ov';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(26,32,44,.75);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px';
+  var actual = _canonSOA(localStorage.getItem('soa_nombre'));
+  var h = '<div style="background:var(--card);border-radius:14px;padding:18px;max-width:340px;width:100%;display:flex;flex-direction:column;gap:12px">' +
+    '<div style="font-size:18px;font-weight:700">¿Quién eres?</div>' +
+    '<div style="font-size:13px;color:var(--muted);line-height:1.4">Elige tu nombre. Así tus registros y tu pernocta quedan siempre con el mismo nombre.</div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">';
+  SOA_LISTA.forEach(function(n, i) {
+    var sel = n === actual;
+    h += '<button type="button" data-soa="' + i + '" style="min-height:56px;border-radius:10px;border:' + (sel ? '2px solid var(--accent)' : '1.5px solid var(--border)') +
+      ';background:' + (sel ? 'rgba(229,62,62,.08)' : 'var(--card)') + ';color:var(--text);font-size:16px;font-weight:700;cursor:pointer">' + n + '</button>';
+  });
+  h += '</div>' + (cancelable ? '<button type="button" id="soa-sel-cancel" style="min-height:44px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:14px;cursor:pointer">Cancelar</button>' : '') + '</div>';
+  ov.innerHTML = h;
+  document.body.appendChild(ov);
+  ov.querySelectorAll('button[data-soa]').forEach(function(b) {
+    b.onclick = function() {
+      localStorage.setItem('soa_nombre', SOA_LISTA[parseInt(b.getAttribute('data-soa'), 10)]);
+      ov.remove();
+      actualizarBadgeSOA();
+      refrescarPernoctaV50();
+      cargarPernoctaGSV50();
+    };
+  });
+  var c = document.getElementById('soa-sel-cancel');
+  if (c) c.onclick = function() { ov.remove(); };
+}
+
+// ── PERNOCTA (v50) ────────────────────────────────────────────────
+// Lugares: La Rica y Pantanos son los proyectos activos; Mutatá se mantiene
+// como opción porque el proyecto puede reactivarse (hoy no entra en el split).
+var PERNOCTA_LUGARES = ['La Rica', 'Pantanos', 'Mutatá'];
+var _pernoctaGS = {};   // 'YYYY-MM-DD|SOA' → lugar, leído de la hoja Pernocta
+var _pernoctaMesGS = '';
+
+function _pernoctaLocal() {
+  try { return JSON.parse(localStorage.getItem('pernocta_v50') || '{}') || {}; } catch(e) { return {}; }
+}
+function getPernoctaV50(fecha, soa) {
+  var k = fecha + '|' + soa;
+  var l = _pernoctaLocal();
+  return l[k] || (_pernoctaGS && _pernoctaGS[k]) || '';
+}
+function guardarPernoctaV50(fecha, lugar, soa) {
+  soa = soa || getNombreSOA();
+  if (soa === 'SOA sin identificar') { mostrarSelectorSOA(false); return false; }
+  if (PERNOCTA_LUGARES.indexOf(lugar) < 0) return false;
+  var l = _pernoctaLocal(); l[fecha + '|' + soa] = lugar;
+  try { localStorage.setItem('pernocta_v50', JSON.stringify(l)); } catch(e) {}
+  enviarASheets({ tipo: 'pernocta', fecha: fecha, soa: soa, lugar: lugar, registradoPor: soa });
+  return true;
+}
+var _pernoctaCambiando = false;
+function elegirPernoctaV50(lugar) {
+  var f = dkey(cur);
+  if (guardarPernoctaV50(f, lugar)) {
+    _pernoctaCambiando = false;
+    mostrarToast('🌙 Pernocta ' + f + ': ' + lugar, 'ok');
+    refrescarPernoctaV50();
   }
+}
+function cambiarPernoctaV50() { _pernoctaCambiando = true; refrescarPernoctaV50(); }
+
+function _fmtDiaV50(f) {
+  var d = new Date(f.slice(0,4), parseInt(f.slice(5,7),10)-1, f.slice(8,10), 12, 0, 0);
+  var dias = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+  return dias[d.getDay()] + ' ' + parseInt(f.slice(8,10),10);
+}
+function _btnsPernocta(onclickFn, fechaArg) {
+  var h = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">';
+  PERNOCTA_LUGARES.forEach(function(L) {
+    h += '<button type="button" onclick="' + onclickFn + '(' + (fechaArg ? "'" + fechaArg + "'," : '') + "'" + L + '\')" style="min-height:' + (fechaArg ? 44 : 64) +
+      'px;border-radius:10px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font-size:' + (fechaArg ? 14 : 16) + 'px;font-weight:700;cursor:pointer;font-family:var(--sans)">' + L + '</button>';
+  });
+  return h + '</div>';
+}
+
+function refrescarPernoctaV50() {
+  var el = document.getElementById('pernocta-card');
+  if (!el) return;
+  var soa = getNombreSOA();
+  var f = dkey(cur);
+  var lugar = soa === 'SOA sin identificar' ? '' : getPernoctaV50(f, soa);
+  var esHoy = f === dkey(new Date());
+  var titulo = esHoy ? 'esta noche' : 'la noche del ' + _fmtDiaV50(f);
+  var h = '';
+  var pend = diasSinPernoctaV50();
+  if (pend.length) {
+    h += '<div onclick="abrirMiMesV50()" style="cursor:pointer;background:rgba(229,62,62,.1);border:1px solid rgba(229,62,62,.4);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:13px;font-weight:700;color:#9b2c2c;line-height:1.4">⚠ Tienes ' + pend.length + ' día(s) de este mes sin pernocta. Toca aquí para completarlos.</div>';
+  }
+  if (lugar && !_pernoctaCambiando) {
+    el.style.border = '1px solid #9ae6b4';
+    h += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+        '<div style="font-size:15px;font-weight:600">✔ Pernocta ' + (esHoy ? 'de hoy' : _fmtDiaV50(f)) + ': ' + lugar + '</div>' +
+        '<button type="button" onclick="cambiarPernoctaV50()" style="min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px;font-weight:600;cursor:pointer">Cambiar</button></div>';
+  } else {
+    el.style.border = '2px solid var(--accent)';
+    h += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">' +
+        '<div class="fsec" style="margin-bottom:0;border:none;padding:0">🌙 Pernocta</div>' +
+        '<span style="background:#e53e3e;color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;white-space:nowrap">Una vez al día</span></div>' +
+        '<div style="font-size:18px;font-weight:700;margin-bottom:10px">¿Dónde pernoctas ' + titulo + '?</div>' +
+        _btnsPernocta('elegirPernoctaV50') +
+        '<div style="font-size:13px;color:var(--muted);margin-top:8px;line-height:1.4">Con esto se define qué proyecto apoyas ese día.</div>';
+  }
+  h += '<div style="margin-top:8px"><a href="#" onclick="toggleMiMesV50();return false" style="font-size:13px;font-weight:600;color:var(--accent)">' +
+       (_miMesAbierto ? 'Ocultar mi mes' : 'Ver mi mes') + '</a></div><div id="pernocta-mes"></div>';
+  el.innerHTML = h;
+  if (_miMesAbierto) renderMiMesV50();
+}
+
+var _miMesAbierto = false;
+var _avisoPernoctaMostrado = false;
+// Días del mes en curso, anteriores a hoy, sin pernocta. Solo se calcula cuando ya se leyó
+// la hoja Pernocta del GS para ese mes (evita falsas alarmas por no tener internet).
+function diasSinPernoctaV50() {
+  var soa = getNombreSOA();
+  if (soa === 'SOA sin identificar') return [];
+  var hoy = dkey(new Date()), mes = hoy.slice(0,7);
+  if (_pernoctaMesGS !== mes) return [];
+  var out = [];
+  for (var d = 1; d < parseInt(hoy.slice(8,10),10); d++) {
+    var f = mes + '-' + (d < 10 ? '0' : '') + d;
+    if (!getPernoctaV50(f, soa)) out.push(f);
+  }
+  return out;
+}
+function abrirMiMesV50() {
+  if (!_miMesAbierto) { _miMesAbierto = true; refrescarPernoctaV50(); }
+  var el = document.getElementById('pernocta-mes'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function toggleMiMesV50() {
+  _miMesAbierto = !_miMesAbierto;
+  refrescarPernoctaV50();
+  if (_miMesAbierto) cargarPernoctaGSV50();
+}
+function completarDiaPernoctaV50(fecha, lugar) {
+  if (guardarPernoctaV50(fecha, lugar)) { mostrarToast('🌙 ' + fecha + ': ' + lugar, 'ok'); refrescarPernoctaV50(); }
+}
+function renderMiMesV50() {
+  var box = document.getElementById('pernocta-mes');
+  if (!box) return;
+  var soa = getNombreSOA();
+  if (soa === 'SOA sin identificar') { box.innerHTML = ''; return; }
+  var mes = dkey(cur).slice(0,7);
+  var y = parseInt(mes.slice(0,4),10), m = parseInt(mes.slice(5,7),10);
+  var hoy = dkey(new Date());
+  var ult = new Date(y, m, 0).getDate();
+  var cuentas = {}; PERNOCTA_LUGARES.forEach(function(L){ cuentas[L] = 0; });
+  var filas = '', sin = 0;
+  for (var d = ult; d >= 1; d--) {
+    var f = mes + '-' + (d < 10 ? '0' : '') + d;
+    if (f > hoy) continue;
+    var L = getPernoctaV50(f, soa);
+    if (L) { cuentas[L]++; filas += '<div style="display:flex;justify-content:space-between;padding:9px 12px;border-top:1px solid var(--border);font-size:14px"><span style="font-weight:600">' + _fmtDiaV50(f) + '</span><span style="color:#276749;font-weight:600">' + L + '</span></div>'; }
+    else {
+      sin++;
+      filas += '<div style="padding:9px 12px;border-top:1px solid var(--border);background:rgba(214,158,46,.12)"><div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px"><span style="font-weight:600">' + _fmtDiaV50(f) + '</span><span style="color:#c53030;font-weight:700">Sin dato</span></div>' +
+        _btnsPernocta('completarDiaPernoctaV50', f) + '</div>';
+    }
+  }
+  var res = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0">';
+  PERNOCTA_LUGARES.forEach(function(L){ res += '<div style="background:var(--card2);border-radius:10px;padding:8px;text-align:center"><div style="font-family:var(--mono);font-size:20px;font-weight:500">' + cuentas[L] + '</div><div style="font-size:12px;color:var(--muted)">' + L + '</div></div>'; });
+  res += '</div>';
+  var aviso = sin ? '<div style="background:rgba(229,62,62,.08);border:1px solid rgba(229,62,62,.35);border-radius:10px;padding:8px 10px;font-size:13px;font-weight:600;color:#9b2c2c;margin-bottom:8px">' + sin + ' día(s) sin pernocta. Complétalos para que el cierre sea correcto.</div>' : '';
+  box.innerHTML = '<div style="font-size:13px;font-weight:700;margin-top:10px">Mi mes · ' + soa + '</div>' + res + aviso +
+    '<div style="border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--card)">' + filas + '</div>';
+}
+
+function cargarPernoctaGSV50() {
+  if (typeof GS_URL === 'undefined' || !GS_URL || GS_URL === 'PEGAR_URL_AQUI') return;
+  var mes = dkey(cur).slice(0,7);
+  fetch(GS_URL + '?action=pernocta&mes=' + mes, { mode: 'cors', redirect: 'follow' })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (!data || !Array.isArray(data.filas)) return;
+      data.filas.forEach(function(r) { _pernoctaGS[r.fecha + '|' + r.soa] = r.lugar; });
+      _pernoctaMesGS = mes;
+      refrescarPernoctaV50();
+      if (!_avisoPernoctaMostrado) {
+        var pend = diasSinPernoctaV50();
+        if (pend.length) { _avisoPernoctaMostrado = true; mostrarToast('🌙 Tienes ' + pend.length + ' día(s) sin pernocta este mes. Revísalos en ✚ Vuelo', 'warn'); }
+      }
+    })
+    .catch(function() {});
+}
+
+// Bloqueo al guardar: no se registra el día sin pernocta
+function pernoctaOkV50() {
+  var soa = getNombreSOA();
+  if (soa === 'SOA sin identificar') { mostrarSelectorSOA(false); return false; }
+  if (getPernoctaV50(dkey(cur), soa)) return true;
+  mostrarToast('🌙 Primero responde dónde pernoctas', 'err');
+  var el = document.getElementById('pernocta-card');
+  if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  return false;
 }
 
 
@@ -6521,6 +6824,10 @@ function getTimeClass(item, cls) {
   return inp ? inp.value : '';
 }
 
+
+// v50: arranque de identidad SOA y pernocta (al final: las variables var ya están asignadas)
+inicializarSOA();
+cargarPernoctaGSV50();
 </script>
 
 <!-- ═══ MODAL GESTIONAR DÍAS ═══ -->
